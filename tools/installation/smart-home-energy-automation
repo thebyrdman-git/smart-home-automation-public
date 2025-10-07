@@ -17,8 +17,8 @@ WHITE='\033[1;37m'
 NC='\033[0m' # No Color
 
 # Configuration
-MIRACLEMAX_IP="192.168.1.34"
-HA_CONFIG_PATH="/home/jbyrd/homeassistant/config"
+SERVER01_IP="192.168.100.10"
+HA_CONFIG_PATH="/home/user/homeassistant/config"
 
 # Gandalf's energy automation banner
 echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
@@ -46,7 +46,7 @@ echo "=============================================="
 # 1. Xbox Auto-Shutdown Automation
 echo -e "${CYAN}🎮 Creating Xbox auto-shutdown automation...${NC}"
 
-ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/xbox_energy_automation.yaml << 'EOF'
+ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/xbox_energy_automation.yaml << 'EOF'
 # Xbox Energy Saving Automation
 # Automatically turns off Xbox at 10 PM to save electricity
 
@@ -296,7 +296,7 @@ echo -e "${GREEN}✅ Xbox energy automation created${NC}"
 # 2. Entertainment System Energy Management
 echo -e "${CYAN}📺 Creating entertainment system energy management...${NC}"
 
-ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/entertainment_energy_automation.yaml << 'EOF'
+ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/entertainment_energy_automation.yaml << 'EOF'
 # Entertainment System Energy Management
 # Comprehensive automation for TVs, gaming consoles, and media devices
 
@@ -412,7 +412,7 @@ echo -e "${GREEN}✅ Entertainment system energy automation created${NC}"
 # 3. Whole Home Energy Automation
 echo -e "${CYAN}🏠 Creating whole home energy automation...${NC}"
 
-ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/whole_home_energy_automation.yaml << 'EOF'
+ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/whole_home_energy_automation.yaml << 'EOF'
 # Whole Home Energy Automation
 # Comprehensive energy saving across all home systems
 
@@ -547,7 +547,7 @@ echo -e "${GREEN}✅ Whole home energy automation created${NC}"
 # 4. Energy Sensors and Helpers
 echo -e "${CYAN}📊 Creating energy monitoring sensors...${NC}"
 
-ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/energy_monitoring_sensors.yaml << 'EOF'
+ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/energy_monitoring_sensors.yaml << 'EOF'
 # Energy Monitoring Sensors and Helpers
 # Track energy usage and savings from automations
 
@@ -672,7 +672,7 @@ echo -e "${GREEN}✅ Energy monitoring sensors created${NC}"
 # 5. Update main configuration to include new files
 echo -e "${CYAN}⚙️ Updating main configuration...${NC}"
 
-ssh jbyrd@${MIRACLEMAX_IP} "
+ssh user@${SERVER01_IP} "
 # Add includes to configuration.yaml for energy automations
 if ! grep -q 'xbox_energy_automation.yaml' $HA_CONFIG_PATH/configuration.yaml; then
     cat >> $HA_CONFIG_PATH/configuration.yaml << 'EOF'
@@ -699,7 +699,7 @@ echo -e "${YELLOW}🔄 RESTARTING HOME ASSISTANT${NC}"
 echo "=============================="
 
 echo -e "${CYAN}Restarting Home Assistant to load energy automations...${NC}"
-ssh jbyrd@${MIRACLEMAX_IP} "podman restart homeassistant"
+ssh user@${SERVER01_IP} "podman restart homeassistant"
 
 echo -e "${CYAN}Waiting for Home Assistant to restart...${NC}"
 sleep 20
@@ -708,7 +708,7 @@ sleep 20
 for i in {1..6}; do
     echo -e "${WHITE}   Checking startup... ($i/6)${NC}"
     
-    HTTP_CODE=$(ssh jbyrd@${MIRACLEMAX_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
+    HTTP_CODE=$(ssh user@${SERVER01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
     if [[ "$HTTP_CODE" == "200" ]]; then
         echo -e "${GREEN}✅ Home Assistant restarted successfully!${NC}"
         break
@@ -765,7 +765,7 @@ echo -e "${WHITE}• Total estimated savings: ~\$80/month${NC}"
 echo
 
 echo -e "${YELLOW}🎯 NEXT STEPS:${NC}"
-echo -e "${WHITE}1. 🌐 Access https://home.jbyrd.org${NC}"
+echo -e "${WHITE}1. 🌐 Access https://home.example.com${NC}"
 echo -e "${WHITE}2. 🎮 Go to Settings → Devices & Services${NC}"
 echo -e "${WHITE}3. 📱 Add Xbox integration (if not auto-discovered)${NC}"
 echo -e "${WHITE}4. ⚙️ Go to Settings → Automations${NC}"

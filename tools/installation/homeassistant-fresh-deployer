@@ -18,8 +18,8 @@ NC='\033[0m' # No Color
 
 # Configuration
 HA_CONTAINER_PORT="18123"
-HA_CONFIG_PATH="/home/jbyrd/homeassistant"
-MIRACLEMAX_IP="192.168.1.34"
+HA_CONFIG_PATH="/home/user/homeassistant"
+SERVER01_IP="192.168.100.10"
 
 # Gandalf's fresh deployment banner
 echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
@@ -50,8 +50,8 @@ echo "=================================="
 
 echo -e "${CYAN}Creating fresh Home Assistant directories...${NC}"
 
-# Create directories on miraclemax
-ssh jbyrd@${MIRACLEMAX_IP} "
+# Create directories on server01
+ssh user@${SERVER01_IP} "
     # Remove old config if it exists
     rm -rf ${HA_CONFIG_PATH}/config/* 2>/dev/null || true
     
@@ -76,8 +76,8 @@ echo "====================================="
 
 echo -e "${CYAN}Deploying Home Assistant container...${NC}"
 
-# Deploy the container on miraclemax
-ssh jbyrd@${MIRACLEMAX_IP} "
+# Deploy the container on server01
+ssh user@${SERVER01_IP} "
     podman run -d \\
         --name homeassistant \\
         --restart unless-stopped \\
@@ -102,7 +102,7 @@ echo -e "${CYAN}Waiting for Home Assistant to initialize...${NC}"
 for i in {1..12}; do
     echo -e "${WHITE}   Attempt $i/12: Checking startup...${NC}"
     
-    if ssh jbyrd@${MIRACLEMAX_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:${HA_CONTAINER_PORT}" | grep -q "200\|302"; then
+    if ssh user@${SERVER01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:${HA_CONTAINER_PORT}" | grep -q "200\|302"; then
         echo -e "${GREEN}✅ Home Assistant is responding!${NC}"
         break
     fi
@@ -121,11 +121,11 @@ echo -e "${YELLOW}🔍 STEP 5: QUICK VALIDATION${NC}"
 echo "============================"
 
 # Check container status
-CONTAINER_STATUS=$(ssh jbyrd@${MIRACLEMAX_IP} "podman ps --filter name=homeassistant --format '{{.Status}}'")
+CONTAINER_STATUS=$(ssh user@${SERVER01_IP} "podman ps --filter name=homeassistant --format '{{.Status}}'")
 echo -e "${GREEN}✅ Container Status: $CONTAINER_STATUS${NC}"
 
 # Check HTTP response
-HTTP_CODE=$(ssh jbyrd@${MIRACLEMAX_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:${HA_CONTAINER_PORT}" || echo "FAILED")
+HTTP_CODE=$(ssh user@${SERVER01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:${HA_CONTAINER_PORT}" || echo "FAILED")
 if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "302" ]]; then
     echo -e "${GREEN}✅ HTTP Response: $HTTP_CODE${NC}"
 else
@@ -133,7 +133,7 @@ else
 fi
 
 # Check port availability
-PORT_CHECK=$(ssh jbyrd@${MIRACLEMAX_IP} "netstat -tlnp 2>/dev/null | grep :${HA_CONTAINER_PORT} || echo 'NOT_LISTENING'")
+PORT_CHECK=$(ssh user@${SERVER01_IP} "netstat -tlnp 2>/dev/null | grep :${HA_CONTAINER_PORT} || echo 'NOT_LISTENING'")
 if [[ "$PORT_CHECK" != "NOT_LISTENING" ]]; then
     echo -e "${GREEN}✅ Port ${HA_CONTAINER_PORT}: LISTENING${NC}"
 else
@@ -157,14 +157,14 @@ echo -e "${CYAN}🎯 IMMEDIATE NEXT STEPS:${NC}"
 echo "========================"
 echo
 echo -e "${WHITE}1. 🌐 OPEN YOUR BROWSER${NC}"
-echo -e "${WHITE}2. 📍 GO TO: http://192.168.1.34:${HA_CONTAINER_PORT}${NC}"
+echo -e "${WHITE}2. 📍 GO TO: http://192.168.100.10:${HA_CONTAINER_PORT}${NC}"
 echo -e "${WHITE}3. 👤 CREATE: Your Home Assistant account${NC}"
 echo -e "${WHITE}4. 🏠 CONFIGURE: Your smart home setup${NC}"
 echo -e "${WHITE}5. 📱 ADD: Your devices and integrations${NC}"
 echo
 
 echo -e "${PURPLE}💡 COPY THIS URL TO YOUR BROWSER:${NC}"
-echo -e "${WHITE}   http://192.168.1.34:${HA_CONTAINER_PORT}${NC}"
+echo -e "${WHITE}   http://192.168.100.10:${HA_CONTAINER_PORT}${NC}"
 echo
 
 echo -e "${YELLOW}🔮 MIGRATION OPTIONS AVAILABLE:${NC}"

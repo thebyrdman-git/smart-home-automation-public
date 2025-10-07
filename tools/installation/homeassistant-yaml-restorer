@@ -17,8 +17,8 @@ WHITE='\033[1;37m'
 NC='\033[0m' # No Color
 
 # Configuration
-MIRACLEMAX_IP="192.168.1.34"
-HA_CONFIG_PATH="/home/jbyrd/homeassistant/config"
+SERVER01_IP="192.168.100.10"
+HA_CONFIG_PATH="/home/user/homeassistant/config"
 
 # Gandalf's configuration restoration banner
 echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
@@ -47,7 +47,7 @@ echo "   • File: ~/Downloads/backup.tar"
 echo
 echo -e "${WHITE}4. 📱 Remote Server/VM${NC}"
 echo "   • Files on another server or VM"
-echo "   • SSH: user@192.168.1.x:/config/"
+echo "   • SSH: user@192.168.100.x:/config/"
 echo
 echo -e "${WHITE}5. ☁️  Cloud Storage${NC}"
 echo "   • Files stored in cloud (Dropbox, Google Drive, etc.)"
@@ -211,7 +211,7 @@ echo "=================="
 BACKUP_DIR="/tmp/ha-container-backup-$(date +%Y%m%d_%H%M%S)"
 echo -e "${CYAN}Creating backup of current container config...${NC}"
 
-ssh jbyrd@${MIRACLEMAX_IP} "
+ssh user@${SERVER01_IP} "
     mkdir -p $BACKUP_DIR
     cp -r $HA_CONFIG_PATH/* $BACKUP_DIR/ 2>/dev/null || true
     echo 'Current config backed up to: $BACKUP_DIR'
@@ -226,12 +226,12 @@ echo "==========================="
 
 # First, copy configuration.yaml
 echo -e "${CYAN}Copying configuration.yaml...${NC}"
-ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/configuration.yaml" < "$SOURCE_PATH/configuration.yaml"
+ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/configuration.yaml" < "$SOURCE_PATH/configuration.yaml"
 
 # Copy other YAML files
 for file in "${FOUND_FILES[@]}"; do
     echo -e "${CYAN}Copying $file...${NC}"
-    ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/$file" < "$SOURCE_PATH/$file"
+    ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/$file" < "$SOURCE_PATH/$file"
 done
 
 # Copy additional directories if they exist
@@ -239,7 +239,7 @@ ADDITIONAL_DIRS=("packages" "themes" "www" "blueprints" "custom_components")
 for dir in "${ADDITIONAL_DIRS[@]}"; do
     if [[ -d "$SOURCE_PATH/$dir" ]]; then
         echo -e "${CYAN}Copying directory: $dir${NC}"
-        scp -r "$SOURCE_PATH/$dir" jbyrd@${MIRACLEMAX_IP}:$HA_CONFIG_PATH/
+        scp -r "$SOURCE_PATH/$dir" user@${SERVER01_IP}:$HA_CONFIG_PATH/
     fi
 done
 
@@ -253,7 +253,7 @@ echo "======================================"
 echo -e "${CYAN}Ensuring container-compatible configuration...${NC}"
 
 # Update HTTP configuration to trust nginx proxy
-ssh jbyrd@${MIRACLEMAX_IP} "
+ssh user@${SERVER01_IP} "
 # Check if http section exists
 if ! grep -q '^http:' $HA_CONFIG_PATH/configuration.yaml; then
     # Add HTTP section if it doesn't exist
@@ -264,18 +264,18 @@ http:
   use_x_forwarded_for: true
   trusted_proxies:
     - 127.0.0.1
-    - 192.168.1.34
-    - 192.168.1.132
+    - 192.168.100.10
+    - 192.168.100.30
 EOF
 else
     # Update existing HTTP section to ensure proxy trust
     sed -i '/^http:/a\\  use_x_forwarded_for: true' $HA_CONFIG_PATH/configuration.yaml 2>/dev/null || true
-    sed -i '/use_x_forwarded_for: true/a\\  trusted_proxies:\\n    - 127.0.0.1\\n    - 192.168.1.34\\n    - 192.168.1.132' $HA_CONFIG_PATH/configuration.yaml 2>/dev/null || true
+    sed -i '/use_x_forwarded_for: true/a\\  trusted_proxies:\\n    - 127.0.0.1\\n    - 192.168.100.10\\n    - 192.168.100.30' $HA_CONFIG_PATH/configuration.yaml 2>/dev/null || true
 fi
 
 # Update external URLs for container
-sed -i 's|external_url:.*|external_url: https://home.jbyrd.org|g' $HA_CONFIG_PATH/configuration.yaml
-sed -i 's|internal_url:.*|internal_url: http://192.168.1.34:18123|g' $HA_CONFIG_PATH/configuration.yaml
+sed -i 's|external_url:.*|external_url: https://home.example.com|g' $HA_CONFIG_PATH/configuration.yaml
+sed -i 's|internal_url:.*|internal_url: http://192.168.100.10:18123|g' $HA_CONFIG_PATH/configuration.yaml
 
 echo 'Container-specific configuration applied'
 "
@@ -288,7 +288,7 @@ echo -e "${YELLOW}🔄 RESTARTING CONTAINER${NC}"
 echo "======================="
 
 echo -e "${CYAN}Restarting Home Assistant container to apply configuration...${NC}"
-ssh jbyrd@${MIRACLEMAX_IP} "podman restart homeassistant"
+ssh user@${SERVER01_IP} "podman restart homeassistant"
 
 echo -e "${CYAN}Waiting for Home Assistant to start...${NC}"
 sleep 15
@@ -297,7 +297,7 @@ sleep 15
 for i in {1..6}; do
     echo -e "${WHITE}   Checking startup... ($i/6)${NC}"
     
-    HTTP_CODE=$(ssh jbyrd@${MIRACLEMAX_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
+    HTTP_CODE=$(ssh user@${SERVER01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
     if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "302" ]]; then
         echo -e "${GREEN}✅ Home Assistant is responding!${NC}"
         break
@@ -305,7 +305,7 @@ for i in {1..6}; do
     
     if [[ $i -eq 6 ]]; then
         echo -e "${RED}⚠️  Container may still be starting or have configuration issues${NC}"
-        echo -e "${YELLOW}Check logs with: ssh jbyrd@192.168.1.34 'podman logs homeassistant'${NC}"
+        echo -e "${YELLOW}Check logs with: ssh user@192.168.100.10 'podman logs homeassistant'${NC}"
     else
         sleep 10
     fi
@@ -336,7 +336,7 @@ done
 echo
 
 echo -e "${CYAN}🎯 NEXT STEPS:${NC}"
-echo -e "${WHITE}1. 🌐 Access https://home.jbyrd.org${NC}"
+echo -e "${WHITE}1. 🌐 Access https://home.example.com${NC}"
 echo -e "${WHITE}2. ✅ Verify your automations are loaded${NC}"
 echo -e "${WHITE}3. 🔧 Check integrations in Settings → Devices & Services${NC}"
 echo -e "${WHITE}4. 🎨 Confirm dashboard layouts are correct${NC}"

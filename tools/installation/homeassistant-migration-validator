@@ -72,7 +72,7 @@ echo
 echo -e "${YELLOW}📁 STEP 3: CONFIGURATION VALIDATION${NC}"
 echo "==================================="
 
-CONFIG_PATH="/home/jbyrd/homeassistant/config"
+CONFIG_PATH="/home/user/homeassistant/config"
 
 if [[ -d "$CONFIG_PATH" ]]; then
     echo -e "${GREEN}✅ Config Directory: EXISTS${NC}"
@@ -154,7 +154,7 @@ echo -e "${PURPLE}║${WHITE}                        🎯 USER VALIDATION CHECKL
 echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
 echo
 
-echo -e "${CYAN}Please check the following in your browser at ${WHITE}http://192.168.1.34:18123${CYAN}:${NC}"
+echo -e "${CYAN}Please check the following in your browser at ${WHITE}http://192.168.100.10:18123${CYAN}:${NC}"
 echo
 echo -e "${YELLOW}1. 🏠 Dashboard Layout:${NC}"
 echo "   • Are all your dashboard cards visible?"

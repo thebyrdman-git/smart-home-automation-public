@@ -2,7 +2,7 @@
 
 # 🏠🐳 HOME ASSISTANT PODMAN CONTAINERIZATION DEPLOYER
 # Zero-downtime migration from VM to container using Podman
-# Created: 2025-01-07 - Jimmy Byrd <jbyrd@redhat.com>
+# Created: 2025-01-07 - John User <user@company.com>
 
 set -euo pipefail
 
@@ -15,8 +15,8 @@ PURPLE='\033[0;35m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
-MIRACLEMAX_IP="192.168.1.34"
-HA_VM_IP="192.168.1.39"
+SERVER01_IP="192.168.100.10"
+HA_VM_IP="192.168.100.20"
 HA_CONTAINER_PORT="18123"
 HA_VM_PORT="8123"
 
@@ -62,14 +62,14 @@ check_vm_status() {
 create_ha_directories() {
     print_section "📁 CREATING HOME ASSISTANT DIRECTORIES"
     
-    ssh jbyrd@${MIRACLEMAX_IP} "
-        mkdir -p /home/jbyrd/homeassistant/config
-        mkdir -p /home/jbyrd/homeassistant/media
-        mkdir -p /home/jbyrd/container-volumes/homeassistant
+    ssh user@${SERVER01_IP} "
+        mkdir -p /home/user/homeassistant/config
+        mkdir -p /home/user/homeassistant/media
+        mkdir -p /home/user/container-volumes/homeassistant
         echo 'Directories created successfully'
     "
     
-    print_success "Home Assistant directories created on miraclemax"
+    print_success "Home Assistant directories created on server01"
 }
 
 backup_vm_config() {
@@ -79,8 +79,8 @@ backup_vm_config() {
     print_info "For now, we'll deploy with default config and import later"
     
     # Create a basic configuration
-    ssh jbyrd@${MIRACLEMAX_IP} "
-        cat > /home/jbyrd/homeassistant/config/configuration.yaml << 'EOF'
+    ssh user@${SERVER01_IP} "
+        cat > /home/user/homeassistant/config/configuration.yaml << 'EOF'
 # Home Assistant Configuration
 # Migrated from VM to Container on $(date)
 
@@ -92,8 +92,8 @@ homeassistant:
   elevation: 0
   unit_system: metric
   time_zone: America/New_York
-  external_url: https://home.jbyrd.org
-  internal_url: http://192.168.1.34:${HA_CONTAINER_PORT}
+  external_url: https://home.example.com
+  internal_url: http://192.168.100.10:${HA_CONTAINER_PORT}
 
 # Enable the frontend
 frontend:
@@ -129,9 +129,9 @@ scene: !include scenes.yaml
 EOF
 
         # Create empty files for includes
-        touch /home/jbyrd/homeassistant/config/automations.yaml
-        touch /home/jbyrd/homeassistant/config/scripts.yaml  
-        touch /home/jbyrd/homeassistant/config/scenes.yaml
+        touch /home/user/homeassistant/config/automations.yaml
+        touch /home/user/homeassistant/config/scripts.yaml  
+        touch /home/user/homeassistant/config/scenes.yaml
         
         echo 'Basic configuration created'
     "
@@ -142,7 +142,7 @@ EOF
 deploy_homeassistant_container() {
     print_section "🚀 DEPLOYING HOME ASSISTANT CONTAINER"
     
-    ssh jbyrd@${MIRACLEMAX_IP} "
+    ssh user@${SERVER01_IP} "
         # Stop any existing homeassistant container
         podman stop homeassistant 2>/dev/null || true
         podman rm homeassistant 2>/dev/null || true
@@ -157,8 +157,8 @@ deploy_homeassistant_container() {
             --privileged \\
             --net host \\
             -e TZ=America/New_York \\
-            -v /home/jbyrd/homeassistant/config:/config:Z \\
-            -v /home/jbyrd/homeassistant/media:/media:Z \\
+            -v /home/user/homeassistant/config:/config:Z \\
+            -v /home/user/homeassistant/media:/media:Z \\
             -v /run/dbus:/run/dbus:ro \\
             -p ${HA_CONTAINER_PORT}:8123 \\
             ghcr.io/home-assistant/home-assistant:stable
@@ -178,7 +178,7 @@ wait_for_container_startup() {
     local attempt=1
     
     while [ $attempt -le $max_attempts ]; do
-        if curl -s --connect-timeout 5 "http://${MIRACLEMAX_IP}:${HA_CONTAINER_PORT}" >/dev/null 2>&1; then
+        if curl -s --connect-timeout 5 "http://${SERVER01_IP}:${HA_CONTAINER_PORT}" >/dev/null 2>&1; then
             print_success "Home Assistant container is responding!"
             return 0
         fi
@@ -199,7 +199,7 @@ test_container_functionality() {
     print_info "Testing Home Assistant container access..."
     
     # Test direct container access
-    if curl -s --connect-timeout 5 "http://${MIRACLEMAX_IP}:${HA_CONTAINER_PORT}" | grep -q "Home Assistant" 2>/dev/null; then
+    if curl -s --connect-timeout 5 "http://${SERVER01_IP}:${HA_CONTAINER_PORT}" | grep -q "Home Assistant" 2>/dev/null; then
         print_success "Container responding with Home Assistant content"
     else
         print_error "Container not responding correctly"
@@ -207,7 +207,7 @@ test_container_functionality() {
     fi
     
     # Test container status
-    ssh jbyrd@${MIRACLEMAX_IP} "
+    ssh user@${SERVER01_IP} "
         echo 'Container Status:'
         podman ps | grep homeassistant || echo 'Container not found'
         echo
@@ -219,16 +219,16 @@ test_container_functionality() {
 create_nginx_container_config() {
     print_section "🔧 CREATING NGINX CONFIGURATION FOR CONTAINER"
     
-    ssh jbyrd@${MIRACLEMAX_IP} "
+    ssh user@${SERVER01_IP} "
         # Backup current config
-        sudo cp /etc/nginx/conf.d/home.jbyrd.org.conf /etc/nginx/conf.d/home.jbyrd.org.conf.vm-backup
+        sudo cp /etc/nginx/conf.d/home.example.com.conf /etc/nginx/conf.d/home.example.com.conf.vm-backup
         
         # Create container configuration (commented out for now)
-        sudo tee /etc/nginx/conf.d/home.jbyrd.org.conf.container << 'EOF'
+        sudo tee /etc/nginx/conf.d/home.example.com.conf.container << 'EOF'
 server {
     listen 80;
     listen 443; # Handle HTTPS from Cloudflare
-    server_name home.jbyrd.org;
+    server_name home.example.com;
     
     # Trust Cloudflare IPs for real IP detection
     set_real_ip_from 103.21.244.0/22;
@@ -264,8 +264,8 @@ server {
     }
     
     # Logging
-    access_log /var/log/nginx/home-jbyrd-org-container.access.log;
-    error_log /var/log/nginx/home-jbyrd-org-container.error.log;
+    access_log /var/log/nginx/home-user-org-container.access.log;
+    error_log /var/log/nginx/home-user-org-container.error.log;
 }
 EOF
         
@@ -288,17 +288,17 @@ show_status_summary() {
     fi
     
     echo "🐳 HOME ASSISTANT CONTAINER:"
-    if curl -s --connect-timeout 5 "http://${MIRACLEMAX_IP}:${HA_CONTAINER_PORT}" >/dev/null 2>&1; then
-        echo "✅ Container: Running on ${MIRACLEMAX_IP}:${HA_CONTAINER_PORT}"
+    if curl -s --connect-timeout 5 "http://${SERVER01_IP}:${HA_CONTAINER_PORT}" >/dev/null 2>&1; then
+        echo "✅ Container: Running on ${SERVER01_IP}:${HA_CONTAINER_PORT}"
     else
         echo "❌ Container: Not accessible"
     fi
     
     echo "🌐 CURRENT ROUTING:"
-    echo "✅ home.jbyrd.org → nginx → VM (${HA_VM_IP}:${HA_VM_PORT})"
+    echo "✅ home.example.com → nginx → VM (${HA_VM_IP}:${HA_VM_PORT})"
     echo ""
     echo "📋 NEXT STEPS:"
-    echo "1. Test container: http://${MIRACLEMAX_IP}:${HA_CONTAINER_PORT}"
+    echo "1. Test container: http://${SERVER01_IP}:${HA_CONTAINER_PORT}"
     echo "2. Configure Home Assistant container"
     echo "3. Switch nginx routing when ready"
     echo "4. Safely shut down VM"
@@ -308,9 +308,9 @@ show_container_access_info() {
     print_section "🔗 CONTAINER ACCESS INFORMATION"
     
     echo "DIRECT CONTAINER ACCESS:"
-    echo "• URL: http://${MIRACLEMAX_IP}:${HA_CONTAINER_PORT}"
-    echo "• Config: /home/jbyrd/homeassistant/config/"
-    echo "• Media: /home/jbyrd/homeassistant/media/"
+    echo "• URL: http://${SERVER01_IP}:${HA_CONTAINER_PORT}"
+    echo "• Config: /home/user/homeassistant/config/"
+    echo "• Media: /home/user/homeassistant/media/"
     echo "• Container: podman ps | grep homeassistant"
     echo ""
     echo "CONTAINER MANAGEMENT:"
@@ -320,8 +320,8 @@ show_container_access_info() {
     echo "• Shell: podman exec -it homeassistant /bin/bash"
     echo ""
     echo "NGINX ROUTING SWITCH:"
-    echo "• Current: /etc/nginx/conf.d/home.jbyrd.org.conf → VM"
-    echo "• Future: /etc/nginx/conf.d/home.jbyrd.org.conf.container → Container"
+    echo "• Current: /etc/nginx/conf.d/home.example.com.conf → VM"
+    echo "• Future: /etc/nginx/conf.d/home.example.com.conf.container → Container"
 }
 
 main() {

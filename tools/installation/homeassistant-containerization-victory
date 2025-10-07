@@ -53,8 +53,8 @@ echo -e "${GREEN}${BOLD}💾 RESOURCE LIBERATION ANALYSIS${NC}"
 echo -e "${GREEN}═══════════════════════════════${NC}"
 
 # Get container resource usage
-CONTAINER_MEMORY=$(ssh jbyrd@192.168.1.34 "podman stats homeassistant --no-stream --format '{{.MemUsage}}'" | cut -d'/' -f1 | tr -d ' ')
-CONTAINER_CPU=$(ssh jbyrd@192.168.1.34 "podman stats homeassistant --no-stream --format '{{.CPU}}'" | cut -d'.' -f1)
+CONTAINER_MEMORY=$(ssh user@192.168.100.10 "podman stats homeassistant --no-stream --format '{{.MemUsage}}'" | cut -d'/' -f1 | tr -d ' ')
+CONTAINER_CPU=$(ssh user@192.168.100.10 "podman stats homeassistant --no-stream --format '{{.CPU}}'" | cut -d'.' -f1)
 
 echo -e "${CYAN}📊 Container Resource Usage:${NC}"
 echo -e "${WHITE}   Memory: ${GREEN}${CONTAINER_MEMORY}${WHITE} (vs VM: ~2-4GB)${NC}"
@@ -73,7 +73,7 @@ echo -e "${GREEN}${BOLD}⚡ PERFORMANCE IMPROVEMENTS${NC}"
 echo -e "${GREEN}══════════════════════════${NC}"
 
 # Test response time
-RESPONSE_TIME=$(ssh jbyrd@192.168.1.34 "curl -s -o /dev/null -w '%{time_total}' http://localhost:18123")
+RESPONSE_TIME=$(ssh user@192.168.100.10 "curl -s -o /dev/null -w '%{time_total}' http://localhost:18123")
 echo -e "${CYAN}📈 Container Performance:${NC}"
 echo -e "${WHITE}   Response Time: ${GREEN}${RESPONSE_TIME}s${NC}"
 echo -e "${WHITE}   Startup: ${GREEN}~15-30 seconds${WHITE} (vs VM: ~2-5 minutes)${NC}"
@@ -105,15 +105,15 @@ echo
 echo -e "${YELLOW}${BOLD}🌍 EXTERNAL ACCESS STATUS${NC}"
 echo -e "${YELLOW}═════════════════════════${NC}"
 
-EXTERNAL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://home.jbyrd.org || echo "ERROR")
+EXTERNAL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://home.example.com || echo "ERROR")
 if [[ "$EXTERNAL_STATUS" == "200" ]]; then
-    echo -e "${GREEN}   ✅ https://home.jbyrd.org: ${BOLD}WORKING PERFECTLY!${NC}"
+    echo -e "${GREEN}   ✅ https://home.example.com: ${BOLD}WORKING PERFECTLY!${NC}"
 else
-    echo -e "${RED}   ❌ https://home.jbyrd.org: Status $EXTERNAL_STATUS${NC}"
+    echo -e "${RED}   ❌ https://home.example.com: Status $EXTERNAL_STATUS${NC}"
 fi
 
-echo -e "${WHITE}   🔗 Direct Access: ${CYAN}http://192.168.1.34:18123${NC}"
-echo -e "${WHITE}   🌐 External Access: ${CYAN}https://home.jbyrd.org${NC}"
+echo -e "${WHITE}   🔗 Direct Access: ${CYAN}http://192.168.100.10:18123${NC}"
+echo -e "${WHITE}   🌐 External Access: ${CYAN}https://home.example.com${NC}"
 
 echo
 
