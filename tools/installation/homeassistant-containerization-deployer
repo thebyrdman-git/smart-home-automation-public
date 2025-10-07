@@ -1,0 +1,483 @@
+#!/bin/bash
+
+# 🏠🐳 PAI HOME ASSISTANT CONTAINERIZATION DEPLOYER
+# 
+# The FINAL WORKLOAD MIGRATION - Deploy Home Assistant as Docker container!
+# Safe parallel deployment strategy with full rollback capability
+
+set -euo pipefail
+
+# Color definitions for maximum visual impact
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+BOLD='\033[1m'
+NC='\033[0m' # No Color
+
+# Configuration variables
+CONTAINER_NAME="homeassistant-container"
+BACKUP_DIR="/opt/homeassistant-backup"
+CONFIG_DIR="/opt/homeassistant-container"
+COMPOSE_FILE="$CONFIG_DIR/docker-compose.yml"
+server01_IP="192.168.100.10"
+
+# Progress tracking function
+show_progress() {
+    local current=$1
+    local total=$2
+    local desc=$3
+    local width=50
+    local percentage=$((current * 100 / total))
+    local completed=$((current * width / total))
+    
+    printf "\r${CYAN}["
+    printf "%${completed}s" | tr ' ' '='
+    printf "%$((width - completed))s" | tr ' ' '-'
+    printf "] ${percentage}%% ${desc}${NC}"
+    
+    if [ $current -eq $total ]; then
+        echo ""
+    fi
+}
+
+# Header with maximum style
+echo -e "${PURPLE}${BOLD}"
+echo "╔════════════════════════════════════════════════════════════════════════════════════════╗"
+echo "║                    🏠🐳 HOME ASSISTANT CONTAINERIZATION DEPLOYER                       ║"
+echo "║                                                                                        ║"
+echo "║                      🚀 FINAL WORKLOAD MIGRATION DEPLOYMENT!                          ║"
+echo "║                                                                                        ║"
+echo "║                From VM Infrastructure → Enterprise Container Architecture             ║"
+echo "║         ✅ Assessment Complete (70% Compatibility - Bluetooth + Host Networking)       ║"
+echo "╚════════════════════════════════════════════════════════════════════════════════════════╝"
+echo -e "${NC}"
+
+echo -e "${CYAN}${BOLD}🎯 DEPLOYMENT STRATEGY: PARALLEL SAFE MIGRATION${NC}"
+echo ""
+echo -e "${WHITE}📋 Migration Plan:${NC}"
+echo "  1. 📦 Create container alongside existing VM"
+echo "  2. 🔄 Import configuration from VM"
+echo "  3. 🧪 Test container in parallel"
+echo "  4. 🔀 Switch nginx proxy (reversible)"
+echo "  5. ✅ Validate and finalize"
+echo ""
+
+# Pre-flight checks
+echo -e "${CYAN}${BOLD}🔍 PHASE 1: PRE-FLIGHT CHECKS${NC}"
+echo ""
+
+# Check if running on server01
+echo -e "${WHITE}🖥️  Checking deployment environment...${NC}"
+CURRENT_IP=$(ip route get 8.8.8.8 | awk '{print $7; exit}' 2>/dev/null || echo "unknown")
+if [[ "$CURRENT_IP" == "$server01_IP" ]]; then
+    echo -e "${GREEN}✅ Running on server01 ($server01_IP) - perfect!${NC}"
+else
+    echo -e "${YELLOW}⚠️  Not running on server01 (current: $CURRENT_IP)${NC}"
+    echo -e "${BLUE}💡 Will deploy to server01 via SSH${NC}"
+fi
+
+# Check Docker availability
+echo -e "${WHITE}🐳 Checking Docker environment...${NC}"
+if command -v docker &> /dev/null; then
+    echo -e "${GREEN}✅ Docker available${NC}"
+    if docker info &> /dev/null; then
+        echo -e "${GREEN}✅ Docker daemon running${NC}"
+    else
+        echo -e "${RED}❌ Docker daemon not running${NC}"
+        echo "Please start Docker service and try again"
+        exit 1
+    fi
+else
+    echo -e "${RED}❌ Docker not found${NC}"
+    echo "Please install Docker and try again"
+    exit 1
+fi
+
+# Check current Home Assistant accessibility
+echo -e "${WHITE}🏠 Checking current Home Assistant status...${NC}"
+if curl -k -s --connect-timeout 5 "https://home.example.com" > /dev/null 2>&1; then
+    echo -e "${GREEN}✅ Home Assistant accessible at https://home.example.com${NC}"
+    HA_WORKING=true
+else
+    echo -e "${YELLOW}⚠️  Home Assistant not responding - container deployment still safe${NC}"
+    HA_WORKING=false
+fi
+
+echo ""
+echo -e "${CYAN}${BOLD}🏗️  PHASE 2: ENVIRONMENT PREPARATION${NC}"
+echo ""
+
+# Create directories
+echo -e "${WHITE}📁 Creating deployment directories...${NC}"
+show_progress 1 8 "Creating directories"
+sudo mkdir -p "$CONFIG_DIR" "$BACKUP_DIR"
+sudo chown $USER:$USER "$CONFIG_DIR" "$BACKUP_DIR"
+show_progress 2 8 "Directories created"
+
+# Create Docker Compose configuration
+echo -e "${WHITE}📝 Generating Docker Compose configuration...${NC}"
+show_progress 3 8 "Creating compose file"
+
+cat > "$COMPOSE_FILE" << 'EOF'
+version: '3.8'
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant-container
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+      - /run/systemd/journal:/run/systemd/journal:ro
+    environment:
+      - TZ=America/New_York
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8123"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Mosquitto MQTT Broker (if needed)
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: homeassistant-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    profiles:
+      - mqtt
+    
+  # ESPHome (if needed)
+  esphome:
+    image: esphome/esphome:latest
+    container_name: homeassistant-esphome
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    volumes:
+      - ./esphome:/config
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - TZ=America/New_York
+    profiles:
+      - esphome
+
+  # Node-RED (if needed)
+  nodered:
+    image: nodered/node-red:latest
+    container_name: homeassistant-nodered  
+    restart: unless-stopped
+    ports:
+      - "1880:1880"
+    volumes:
+      - ./nodered:/data
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - TZ=America/New_York
+    profiles:
+      - nodered
+EOF
+
+show_progress 4 8 "Compose file created"
+
+# Create minimal Home Assistant configuration if needed
+echo -e "${WHITE}⚙️  Creating initial configuration...${NC}"
+show_progress 5 8 "Creating HA config"
+
+mkdir -p "$CONFIG_DIR/config"
+if [ ! -f "$CONFIG_DIR/config/configuration.yaml" ]; then
+    cat > "$CONFIG_DIR/config/configuration.yaml" << 'EOF'
+# Home Assistant Configuration
+# This is a minimal configuration for container testing
+# Real configuration will be imported from VM
+
+homeassistant:
+  name: Home Assistant Container
+  latitude: !secret latitude  
+  longitude: !secret longitude
+  elevation: !secret elevation
+  unit_system: imperial
+  time_zone: America/New_York
+  external_url: https://home.example.com
+  internal_url: http://localhost:8123
+
+http:
+  server_port: 8123
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 127.0.0.1
+    - ::1
+    - 192.168.100.0/24
+
+# Enable the web interface
+frontend:
+
+# Enable configuration UI
+config:
+
+# Enable system health
+system_health:
+
+# Enable file editor
+file_editor:
+
+# Enable logs
+logger:
+  default: info
+
+# Enable history
+history:
+
+# Enable logbook
+logbook:
+
+# Enable automation
+automation: !include automations.yaml
+
+# Enable scenes  
+scene: !include scenes.yaml
+
+# Enable scripts
+script: !include scripts.yaml
+EOF
+
+    # Create empty files
+    touch "$CONFIG_DIR/config/automations.yaml"
+    touch "$CONFIG_DIR/config/scenes.yaml"
+    touch "$CONFIG_DIR/config/scripts.yaml"
+    
+    # Create basic secrets file
+    cat > "$CONFIG_DIR/config/secrets.yaml" << 'EOF'
+# Secrets for Home Assistant Container
+# These will be updated during configuration import
+
+latitude: 40.7128
+longitude: -74.0060
+elevation: 10
+EOF
+fi
+
+show_progress 6 8 "Initial config created"
+
+echo ""
+echo -e "${CYAN}${BOLD}🚀 PHASE 3: CONTAINER DEPLOYMENT${NC}"
+echo ""
+
+# Change to deployment directory
+cd "$CONFIG_DIR"
+
+echo -e "${WHITE}📥 Pulling Home Assistant container image...${NC}"
+show_progress 7 8 "Pulling container image"
+docker pull ghcr.io/home-assistant/home-assistant:stable
+
+echo -e "${WHITE}🎬 Starting Home Assistant container...${NC}"
+show_progress 8 8 "Starting container"
+docker-compose up -d homeassistant
+
+echo ""
+echo -e "${GREEN}${BOLD}✅ CONTAINER DEPLOYED SUCCESSFULLY!${NC}"
+echo ""
+
+# Wait for container to be ready
+echo -e "${CYAN}${BOLD}⏳ PHASE 4: CONTAINER INITIALIZATION${NC}"
+echo ""
+
+echo -e "${WHITE}🔍 Waiting for Home Assistant to initialize...${NC}"
+WAIT_COUNT=0
+MAX_WAIT=120 # 2 minutes
+
+while [ $WAIT_COUNT -lt $MAX_WAIT ]; do
+    if docker exec homeassistant-container curl -f http://localhost:8123 &> /dev/null; then
+        echo -e "${GREEN}✅ Home Assistant container is ready!${NC}"
+        break
+    fi
+    
+    show_progress $WAIT_COUNT $MAX_WAIT "Waiting for initialization"
+    sleep 1
+    WAIT_COUNT=$((WAIT_COUNT + 1))
+done
+
+if [ $WAIT_COUNT -eq $MAX_WAIT ]; then
+    echo -e "${YELLOW}⚠️  Container taking longer than expected to initialize${NC}"
+    echo -e "${BLUE}💡 This is normal for first startup - Home Assistant is setting up${NC}"
+fi
+
+echo ""
+echo -e "${CYAN}${BOLD}🧪 PHASE 5: CONTAINER TESTING${NC}"
+echo ""
+
+# Test container health
+echo -e "${WHITE}🔍 Testing container health...${NC}"
+if docker ps | grep homeassistant-container | grep "healthy\|Up" > /dev/null; then
+    echo -e "${GREEN}✅ Container is running and healthy${NC}"
+else
+    echo -e "${YELLOW}⚠️  Container health check in progress${NC}"
+fi
+
+# Test internal connectivity
+echo -e "${WHITE}🌐 Testing internal connectivity...${NC}"
+if curl -s --connect-timeout 5 "http://localhost:8123" > /dev/null 2>&1; then
+    echo -e "${GREEN}✅ Internal connectivity working${NC}"
+    INTERNAL_WORKING=true
+else
+    echo -e "${YELLOW}⚠️  Internal connectivity not ready yet${NC}"
+    INTERNAL_WORKING=false
+fi
+
+# Get container IP for nginx configuration
+CONTAINER_IP=$(docker inspect homeassistant-container | jq -r '.[0].NetworkSettings.IPAddress' 2>/dev/null || echo "host-network")
+
+echo ""
+echo -e "${CYAN}${BOLD}📊 DEPLOYMENT STATUS REPORT${NC}"
+echo ""
+
+echo -e "${WHITE}🏗️  Container Infrastructure:${NC}"
+echo "  • Container Name: homeassistant-container"
+echo "  • Image: ghcr.io/home-assistant/home-assistant:stable"
+echo "  • Network Mode: host (for Bluetooth + mDNS discovery)"
+echo "  • Port: 8123 (same as VM)"
+echo "  • Config Location: $CONFIG_DIR/config"
+echo ""
+
+echo -e "${WHITE}🔗 Network Configuration:${NC}"
+echo "  • Container Access: http://localhost:8123"
+echo "  • Current VM Access: https://home.example.com (via nginx)"
+echo "  • Network Mode: Host (required for Bluetooth/discovery)"
+echo ""
+
+echo -e "${WHITE}📈 Status Summary:${NC}"
+echo "  • Container Status: $(docker ps --format 'table {{.Status}}' | grep homeassistant-container | awk '{print $1" "$2}' || echo 'Unknown')"
+echo "  • Internal Access: $([ "$INTERNAL_WORKING" = true ] && echo '✅ Working' || echo '⚠️  Initializing')"
+echo "  • VM Status: $([ "$HA_WORKING" = true ] && echo '✅ Still running' || echo '⚠️  Not responding')"
+echo ""
+
+echo -e "${CYAN}${BOLD}🎯 NEXT STEPS${NC}"
+echo ""
+
+echo -e "${YELLOW}${BOLD}PHASE 6: CONFIGURATION IMPORT${NC}"
+echo "1. 📤 Export configuration from existing VM"
+echo "2. 📥 Import configuration to container"
+echo "3. 🔄 Restart container with real configuration"
+echo ""
+
+echo -e "${BLUE}${BOLD}PHASE 7: NGINX PROXY SWITCH (REVERSIBLE)${NC}"
+echo "1. 🔄 Update nginx to proxy to container (port 8123)"
+echo "2. 🧪 Test external access via https://home.example.com"
+echo "3. 📊 Monitor for 24-48 hours"
+echo "4. 🎉 Finalize migration or rollback if needed"
+echo ""
+
+echo -e "${PURPLE}${BOLD}PHASE 8: VM SHUTDOWN & RESOURCE LIBERATION${NC}"
+echo "1. 📊 Final validation of container performance"
+echo "2. 🛑 Shutdown Home Assistant VM"
+echo "3. 💰 Reclaim 6GB+ RAM and 30GB+ storage"
+echo "4. 🎊 Celebrate total containerization victory!"
+echo ""
+
+# Create management scripts
+echo -e "${WHITE}🛠️  Creating management scripts...${NC}"
+
+# Container management script
+cat > "$CONFIG_DIR/manage-homeassistant.sh" << 'EOF'
+#!/bin/bash
+# Home Assistant Container Management Script
+
+COMPOSE_DIR="/opt/homeassistant-container"
+cd "$COMPOSE_DIR"
+
+case "$1" in
+    start)
+        echo "🚀 Starting Home Assistant container..."
+        docker-compose up -d homeassistant
+        ;;
+    stop)
+        echo "🛑 Stopping Home Assistant container..."
+        docker-compose down
+        ;;
+    restart)
+        echo "🔄 Restarting Home Assistant container..."
+        docker-compose restart homeassistant
+        ;;
+    logs)
+        echo "📜 Showing Home Assistant logs..."
+        docker-compose logs -f homeassistant
+        ;;
+    status)
+        echo "📊 Container Status:"
+        docker-compose ps
+        echo ""
+        echo "🏠 Home Assistant Health:"
+        curl -s http://localhost:8123 > /dev/null && echo "✅ Responding" || echo "❌ Not responding"
+        ;;
+    shell)
+        echo "🐚 Entering container shell..."
+        docker exec -it homeassistant-container /bin/bash
+        ;;
+    update)
+        echo "⬆️  Updating Home Assistant container..."
+        docker-compose pull homeassistant
+        docker-compose up -d homeassistant
+        ;;
+    *)
+        echo "Home Assistant Container Management"
+        echo "Usage: $0 {start|stop|restart|logs|status|shell|update}"
+        ;;
+esac
+EOF
+
+chmod +x "$CONFIG_DIR/manage-homeassistant.sh"
+
+# Create rollback script
+cat > "$CONFIG_DIR/rollback-to-vm.sh" << 'EOF'
+#!/bin/bash
+# Emergency rollback script - restore VM-based Home Assistant
+
+echo "🚨 EMERGENCY ROLLBACK: Switching back to VM-based Home Assistant"
+echo ""
+
+# Stop container
+echo "🛑 Stopping container..."
+cd /opt/homeassistant-container
+docker-compose down
+
+# Restore nginx config (assuming VM is on different port/IP)
+echo "🔄 Restoring nginx configuration..."
+# This would need to be customized based on your specific setup
+echo "⚠️  Manual nginx configuration restore needed"
+echo "   Point home.example.com back to VM IP/port"
+
+echo ""
+echo "✅ Rollback initiated - verify VM accessibility"
+echo "💡 Container data preserved in /opt/homeassistant-container"
+EOF
+
+chmod +x "$CONFIG_DIR/rollback-to-vm.sh"
+
+echo ""
+echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════════════════════════════════════════════════"
+echo "🏆 HOME ASSISTANT CONTAINER DEPLOYMENT COMPLETE!"
+echo ""
+echo "🎯 STATUS: Container deployed and running alongside VM"
+echo "📂 CONFIG: $CONFIG_DIR"
+echo "🛠️  MANAGEMENT: $CONFIG_DIR/manage-homeassistant.sh"  
+echo "🚨 ROLLBACK: $CONFIG_DIR/rollback-to-vm.sh"
+echo ""
+echo "🚀 NEXT PHASE: Configuration import and nginx proxy switch"
+echo "💰 EXPECTED LIBERATION: 6GB+ RAM, 30GB+ Storage"
+echo ""
+echo "Ready to proceed with configuration import and testing?"
+echo "═══════════════════════════════════════════════════════════════════════════════════════════${NC}"

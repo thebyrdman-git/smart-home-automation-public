@@ -10,7 +10,7 @@ def sanitize_content(content):
     
     # Define comprehensive replacement patterns
     replacements = [
-        # Personal domains (must be before user replacement)
+        # User configuration
         (r'home\.user\.org', 'home.example.com'),
         (r'dashboard\.user\.org', 'dashboard.example.com'),
         (r'console\.user\.org', 'console.example.com'),
@@ -19,21 +19,21 @@ def sanitize_content(content):
         (r'proxy\.user\.org', 'proxy.example.com'),
         (r'user\.org', 'example.com'),
         
-        # Personal IP addresses
+        # User configuration
         (r'192\.168\.1\.34', '192.168.100.10'),
         (r'192\.168\.1\.39', '192.168.100.20'),
         (r'192\.168\.1\.132', '192.168.100.30'),
         (r'192\.168\.1\.', '192.168.100.'),
         
-        # Personal server names
+        # User configuration
         (r'server01', 'server01'),
         (r'SERVER01', 'SERVER01'),
         
-        # Personal paths
+        # User configuration
         (r'/home/user/', '/home/user/'),
         (r'/home/user', '/home/user'),
         
-        # Personal name and email
+        # User configuration
         (r'John User', 'John User'),
         (r'user@redhat\.com', 'user@company.com'),
         (r'user@', 'user@'),

@@ -1,0 +1,212 @@
+#!/bin/bash
+
+# 🧙‍♂️ Gandalf's Home Assistant SSH Configuration Wizard
+# "One SSH key to rule them all, and in the terminal bind them!"
+# Part of the PAI (Personal AI Infrastructure) System
+
+# Google Material Design Colors (Enhanced with SSH Magic)
+GANDALF_WHITE='\033[38;2;248;248;255m'
+GANDALF_GREY='\033[38;2;108;117;125m'
+SSH_BLUE='\033[38;2;66;133;244m'
+TERMINAL_GREEN='\033[38;2;52;168;83m'
+KEY_GOLD='\033[38;2;251;188;5m'
+SECURE_RED='\033[38;2;234;67;53m'
+ACCESS_AMBER='\033[38;2;255;193;7m'
+CONNECTION_CYAN='\033[38;2;0;188;212m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+show_ssh_progress() {
+    local current=$1
+    local total=$2
+    local task=$3
+    local width=60
+    local percentage=$((current * 100 / total))
+    local completed=$((current * width / total))
+    
+    # SSH-themed magical progress
+    local border=$(printf '═%.0s' {1..85})
+    printf "\r${GANDALF_GREY}╔═%s═╗${NC}\n" "$border"
+    printf "${GANDALF_GREY}║${NC} ${SSH_BLUE}🔐 Gandalf's SSH Configuration Magic${NC} ${GANDALF_GREY}║${NC}\n"  
+    printf "${GANDALF_GREY}╠═%s═╣${NC}\n" "$border"
+    printf "${GANDALF_GREY}║${NC} "
+    
+    # SSH connection colors
+    for ((i=1; i<=completed; i++)); do
+        local segment=$((i * 7 / width))
+        case $segment in
+            0) printf "${SSH_BLUE}█${NC}" ;;
+            1) printf "${CONNECTION_CYAN}█${NC}" ;;
+            2) printf "${TERMINAL_GREEN}█${NC}" ;;
+            3) printf "${KEY_GOLD}█${NC}" ;;
+            4) printf "${ACCESS_AMBER}█${NC}" ;;
+            5) printf "${SECURE_RED}█${NC}" ;;
+            6) printf "${GANDALF_WHITE}█${NC}" ;;
+            *) printf "${GANDALF_GREY}█${NC}" ;;
+        esac
+    done
+    
+    printf "${GANDALF_GREY}%$((width-completed))s${NC}" | tr ' ' '░'
+    printf " ${SSH_BLUE}${BOLD}%3d%%${NC} ${GANDALF_GREY}║${NC}\n" "$percentage"
+    printf "${GANDALF_GREY}║${NC} ${TERMINAL_GREEN}🔑${NC} ${task}${NC} ${GANDALF_GREY}║${NC}\n"
+    printf "${GANDALF_GREY}╚═%s═╝${NC}\n" "$border"
+}
+
+echo -e "\n${GANDALF_WHITE}${BOLD}🧙‍♂️ GANDALF'S HOME ASSISTANT SSH CONFIGURATION WIZARD${NC}"
+echo -e "${SECURE_RED}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${ACCESS_AMBER}\"Speak 'friend' and enter... via SSH terminal!\"${NC}\n"
+
+show_ssh_progress 1 10 "Consulting the ancient scrolls of SSH wisdom..."
+sleep 1
+
+echo -e "${SSH_BLUE}🔮 THE SSH PATHS TO MIDDLE-EARTH:${NC}\n"
+
+echo -e "${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${GANDALF_WHITE}${BOLD}📟 METHOD #1: SSH & WEB TERMINAL ADD-ON (RECOMMENDED)${NC}"
+echo -e "${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+
+show_ssh_progress 2 10 "Preparing the Add-on Store incantation..."
+sleep 1
+
+echo -e "${TERMINAL_GREEN}🏠 STEP 1: Access Home Assistant Web Interface${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Open: ${GANDALF_WHITE}https://byrdhome.duckdns.org${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Login with your credentials${NC}"
+echo -e "   ${CONNECTION_CYAN}3. If stuck on loading screen, try: ${ACCESS_AMBER}https://192.168.100.20:8123${NC}"
+
+echo -e "\n${TERMINAL_GREEN}🏪 STEP 2: Navigate to Add-on Store${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Click on ${GANDALF_WHITE}\"Settings\"${NC} in the sidebar"
+echo -e "   ${CONNECTION_CYAN}2. Click on ${GANDALF_WHITE}\"Add-ons\"${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Click on ${GANDALF_WHITE}\"Add-on Store\"${NC} (bottom right)"
+
+show_ssh_progress 3 10 "Summoning the SSH add-on spirits..."
+sleep 1
+
+echo -e "\n${TERMINAL_GREEN}🔍 STEP 3: Find SSH Add-on${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Search for: ${GANDALF_WHITE}\"SSH & Web Terminal\"${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Click on the ${KEY_GOLD}\"SSH & Web Terminal\"${NC} add-on"
+echo -e "   ${CONNECTION_CYAN}3. Alternative: ${GANDALF_WHITE}\"Advanced SSH & Web Terminal\"${NC} (more features)"
+
+echo -e "\n${TERMINAL_GREEN}⚡ STEP 4: Install and Configure${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Click ${GANDALF_WHITE}\"Install\"${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Wait for installation to complete${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Click on ${GANDALF_WHITE}\"Configuration\"${NC} tab"
+
+show_ssh_progress 4 10 "Weaving SSH security enchantments..."
+sleep 1
+
+echo -e "\n${SECURE_RED}🔐 STEP 5: Security Configuration${NC}"
+echo -e "${ACCESS_AMBER}Choose ONE of these authentication methods:${NC}\n"
+
+echo -e "${KEY_GOLD}OPTION A: Password Authentication (Simple)${NC}"
+echo -e "   ${CONNECTION_CYAN}Configuration → ${GANDALF_WHITE}password: \"YourSecurePassword123!\"${NC}"
+echo -e "   ${CONNECTION_CYAN}Save and start the add-on${NC}"
+
+echo -e "\n${KEY_GOLD}OPTION B: SSH Key Authentication (Secure)${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Generate key on your PAI console:${NC}"
+echo -e "      ${GANDALF_GREY}ssh-keygen -t rsa -b 4096 -f ~/.ssh/homeassistant_rsa${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Copy public key:${NC}"
+echo -e "      ${GANDALF_GREY}cat ~/.ssh/homeassistant_rsa.pub${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Add to HA configuration:${NC}"
+echo -e "      ${GANDALF_WHITE}authorized_keys:${NC}"
+echo -e "      ${GANDALF_WHITE}  - \"ssh-rsa AAAAB3... your-key-here\"${NC}"
+
+show_ssh_progress 5 10 "Binding the SSH portal to the realm..."
+sleep 1
+
+echo -e "\n${TERMINAL_GREEN}🚀 STEP 6: Start the SSH Add-on${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Click ${GANDALF_WHITE}\"Start\"${NC} button"
+echo -e "   ${CONNECTION_CYAN}2. Enable ${GANDALF_WHITE}\"Start on boot\"${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Enable ${GANDALF_WHITE}\"Auto update\"${NC}"
+echo -e "   ${CONNECTION_CYAN}4. Wait for ${TERMINAL_GREEN}\"Started\"${NC} status"
+
+echo -e "\n${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${GANDALF_WHITE}${BOLD}📱 METHOD #2: TERMINAL IN WEB BROWSER${NC}"
+echo -e "${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+
+show_ssh_progress 6 10 "Opening the web terminal gateway..."
+sleep 1
+
+echo -e "${TERMINAL_GREEN}🌐 IMMEDIATE ACCESS (After installing add-on):${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Go to ${GANDALF_WHITE}Settings → Add-ons${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Click on ${GANDALF_WHITE}\"SSH & Web Terminal\"${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Click ${GANDALF_WHITE}\"Open Web UI\"${NC} button"
+echo -e "   ${CONNECTION_CYAN}4. Terminal opens in your browser! 🎉${NC}"
+
+echo -e "\n${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${GANDALF_WHITE}${BOLD}💻 METHOD #3: REMOTE SSH ACCESS${NC}"
+echo -e "${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+
+show_ssh_progress 7 10 "Configuring remote SSH incantations..."
+sleep 1
+
+echo -e "${TERMINAL_GREEN}🔗 SSH from Your PAI Console:${NC}"
+echo -e "   ${CONNECTION_CYAN}Default SSH port: ${GANDALF_WHITE}22${NC}"
+echo -e "   ${CONNECTION_CYAN}Command: ${GANDALF_WHITE}ssh root@192.168.100.20${NC}"
+echo -e "   ${CONNECTION_CYAN}Alternative: ${GANDALF_WHITE}ssh root@byrdhome.duckdns.org${NC}"
+echo -e "   ${ACCESS_AMBER}⚠️  Port might be different - check add-on config${NC}"
+
+echo -e "\n${TERMINAL_GREEN}🔧 Custom SSH Port Configuration:${NC}"
+echo -e "   ${CONNECTION_CYAN}In SSH add-on configuration:${NC}"
+echo -e "   ${GANDALF_WHITE}port: 22${NC} ${CONNECTION_CYAN}(or your preferred port)${NC}"
+
+show_ssh_progress 8 10 "Preparing emergency access protocols..."
+sleep 1
+
+echo -e "\n${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${GANDALF_WHITE}${BOLD}🚨 METHOD #4: EMERGENCY ACCESS${NC}"
+echo -e "${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+
+echo -e "${SECURE_RED}🏔️  PHYSICAL CONSOLE ACCESS:${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Connect monitor + keyboard directly to HA device${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Boot and wait for login prompt${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Login as: ${GANDALF_WHITE}root${NC} (no password on HA OS)${NC}"
+echo -e "   ${CONNECTION_CYAN}4. Access config: ${GANDALF_WHITE}cd /config${NC}"
+
+echo -e "\n${SECURE_RED}📱 HOME ASSISTANT MOBILE APP:${NC}"
+echo -e "   ${CONNECTION_CYAN}1. Install Home Assistant Companion app${NC}"
+echo -e "   ${CONNECTION_CYAN}2. Connect to your instance${NC}"
+echo -e "   ${CONNECTION_CYAN}3. Some apps provide terminal access${NC}"
+
+show_ssh_progress 9 10 "Testing SSH connection spells..."
+sleep 1
+
+echo -e "\n${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+echo -e "${GANDALF_WHITE}${BOLD}🧪 TESTING YOUR SSH CONNECTION${NC}"
+echo -e "${KEY_GOLD}══════════════════════════════════════════════════════════════════════════════════════${NC}"
+
+echo -e "${TERMINAL_GREEN}✅ VERIFICATION COMMANDS:${NC}"
+echo -e "${CONNECTION_CYAN}After SSH connection established:${NC}"
+echo -e "   ${GANDALF_WHITE}whoami${NC}                    ${CONNECTION_CYAN}# Should show: root${NC}"
+echo -e "   ${GANDALF_WHITE}pwd${NC}                       ${CONNECTION_CYAN}# Should show: /root or /config${NC}"
+echo -e "   ${GANDALF_WHITE}ls -la /config${NC}            ${CONNECTION_CYAN}# List config directory${NC}"
+echo -e "   ${GANDALF_WHITE}ha core info${NC}              ${CONNECTION_CYAN}# Show HA core info${NC}"
+
+echo -e "\n${TERMINAL_GREEN}🔍 IMMEDIATE CONFIG INVESTIGATION:${NC}"
+echo -e "   ${GANDALF_WHITE}cd /config${NC}"
+echo -e "   ${GANDALF_WHITE}grep -r \"server_host\" . 2>/dev/null${NC}"
+echo -e "   ${GANDALF_WHITE}find . -name \"*.yaml\" | head -20${NC}"
+
+show_ssh_progress 10 10 "SSH configuration magic complete!"
+sleep 1
+
+echo -e "\n${GANDALF_WHITE}${BOLD}🌟 GANDALF'S SSH SUCCESS PROPHECY:${NC}"
+echo -e "${SSH_BLUE}\"Once SSH is established, young Hobbit, you shall have the power to:${NC}"
+echo -e "${SSH_BLUE} • Edit configuration.yaml directly with nano${NC}"
+echo -e "${SSH_BLUE} • Search every corner of /config for hidden server_host${NC}"
+echo -e "${SSH_BLUE} • Restart Home Assistant with: ha core restart${NC}"
+echo -e "${SSH_BLUE} • View real-time logs with: ha core logs${NC}"
+echo -e "${SSH_BLUE} • Become the MASTER of your Home Assistant realm!\"${NC}"
+
+echo -e "\n${TERMINAL_GREEN}${BOLD}🎯 YOUR MISSION PRIORITY ORDER:${NC}"
+echo -e "${ACCESS_AMBER}1. ${GANDALF_WHITE}WEB TERMINAL${NC} ${ACCESS_AMBER}(try this first - easiest!)${NC}"
+echo -e "${ACCESS_AMBER}2. ${GANDALF_WHITE}SSH ADD-ON${NC} ${ACCESS_AMBER}(if web access works)${NC}"
+echo -e "${ACCESS_AMBER}3. ${GANDALF_WHITE}PHYSICAL CONSOLE${NC} ${ACCESS_AMBER}(if all else fails)${NC}"
+
+echo -e "\n${SECURE_RED}${BOLD}⚡ REMEMBER THE QUEST:${NC}"
+echo -e "${KEY_GOLD}Once you have terminal access, run these to find the hidden server_host:${NC}"
+echo -e "   ${GANDALF_WHITE}grep -r \"server_host\" /config/ 2>/dev/null${NC}"
+echo -e "   ${GANDALF_WHITE}find /config -name \"packages\" -type d${NC}"
+echo -e "   ${GANDALF_WHITE}ls -la /config/packages/  # if packages dir exists${NC}"
+
+echo -e "\n${GANDALF_WHITE}${BOLD}🧙‍♂️ \"Now go forth and establish your SSH realm, brave adventurer!\" ⚡${NC}"
+

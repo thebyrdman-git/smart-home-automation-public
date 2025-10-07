@@ -1,0 +1,142 @@
+#!/bin/bash
+
+# 🧙‍♂️ Gandalf's Home Assistant Recovery Wizard
+# Part of the PAI (Personal AI Infrastructure) System
+
+# Google Material Design Colors
+GOOGLE_BLUE='\033[38;2;66;133;244m'
+GOOGLE_GREEN='\033[38;2;52;168;83m'
+GOOGLE_RED='\033[38;2;234;67;53m'
+GOOGLE_YELLOW='\033[38;2;251;188;5m'
+SUCCESS_GREEN='\033[38;2;76;175;80m'
+ERROR_RED='\033[38;2;244;67;54m'
+WARNING_AMBER='\033[38;2;255;193;7m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+HA_IP="${1:-192.168.100.20}"
+
+echo -e "\n${GOOGLE_BLUE}🧙‍♂️ Gandalf's Home Assistant Recovery Wizard${NC}"
+echo -e "════════════════════════════════════════════════════════════"
+echo -e "${ERROR_RED}🚨 Home Assistant Recovery Mode Detected${NC}"
+echo -e "${WARNING_AMBER}Don't panic! This is fixable! ⚡${NC}\n"
+
+echo -e "${GOOGLE_BLUE}📋 Target Home Assistant: ${HA_IP}${NC}\n"
+
+# Check Home Assistant status
+echo -e "${GOOGLE_BLUE}1. Checking Home Assistant Status...${NC}"
+HA_RESPONSE=$(curl -s --connect-timeout 10 http://${HA_IP}:8123 2>/dev/null)
+SUPERVISOR_RESPONSE=$(curl -s --connect-timeout 10 http://${HA_IP}:4357 2>/dev/null)
+
+if echo "$HA_RESPONSE" | grep -q "recovery\|safe.mode\|configuration.error"; then
+    echo -e "   ${ERROR_RED}❌ Confirmed: Home Assistant is in Recovery Mode${NC}"
+    RECOVERY_MODE=true
+elif [[ -z "$HA_RESPONSE" ]]; then
+    echo -e "   ${ERROR_RED}❌ Home Assistant not responding${NC}"
+    RECOVERY_MODE=true
+else
+    echo -e "   ${SUCCESS_GREEN}✅ Home Assistant responding normally${NC}"
+    RECOVERY_MODE=false
+fi
+
+if [[ -n "$SUPERVISOR_RESPONSE" ]]; then
+    echo -e "   ${SUCCESS_GREEN}✅ Supervisor is accessible${NC}"
+    SUPERVISOR_AVAILABLE=true
+else
+    echo -e "   ${WARNING_AMBER}⚠️  Supervisor not responding${NC}"
+    SUPERVISOR_AVAILABLE=false
+fi
+
+echo -e "\n${GOOGLE_BLUE}🔍 2. Recovery Mode Analysis:${NC}"
+
+if [[ "$RECOVERY_MODE" == "true" ]]; then
+    echo -e "   ${WARNING_AMBER}📋 Most Common Causes:${NC}"
+    echo -e "   ${GOOGLE_BLUE}• YAML syntax error in configuration.yaml${NC}"
+    echo -e "   ${GOOGLE_BLUE}• Invalid configuration options${NC}"
+    echo -e "   ${GOOGLE_BLUE}• Missing required integrations${NC}"
+    echo -e "   ${GOOGLE_BLUE}• Indentation errors (spaces vs tabs)${NC}"
+    
+    echo -e "\n   ${ERROR_RED}🎯 Most Likely: Your recent configuration.yaml changes${NC}"
+else
+    echo -e "   ${SUCCESS_GREEN}✅ Home Assistant appears to be running normally${NC}"
+fi
+
+echo -e "\n${GOOGLE_BLUE}🛠️  3. Recovery Solutions:${NC}"
+
+if [[ "$SUPERVISOR_AVAILABLE" == "true" ]]; then
+    echo -e "${SUCCESS_GREEN}Option 1: Use Supervisor Recovery (Recommended)${NC}"
+    echo -e "${GOOGLE_BLUE}1. Open Supervisor: http://${HA_IP}:4357${NC}"
+    echo -e "${GOOGLE_BLUE}2. Go to: Supervisor → System → Core${NC}"
+    echo -e "${GOOGLE_BLUE}3. Click: 'Restart Core' or 'Safe Mode'${NC}"
+    echo -e "${GOOGLE_BLUE}4. Check logs for specific errors${NC}"
+    
+    echo -e "\n${SUCCESS_GREEN}Option 2: Fix Configuration via File Editor${NC}"
+    echo -e "${GOOGLE_BLUE}1. Access: http://${HA_IP}:4357${NC}"
+    echo -e "${GOOGLE_BLUE}2. Go to: Add-ons → File editor${NC}"
+    echo -e "${GOOGLE_BLUE}3. Open: configuration.yaml${NC}"
+    echo -e "${GOOGLE_BLUE}4. Check for syntax errors (red underlines)${NC}"
+    echo -e "${GOOGLE_BLUE}5. Fix errors and restart${NC}"
+fi
+
+echo -e "\n${SUCCESS_GREEN}Option 3: Restore Previous Configuration${NC}"
+echo -e "${GOOGLE_BLUE}1. Access the Home Assistant device directly${NC}"
+echo -e "${GOOGLE_BLUE}2. Restore configuration.yaml from backup${NC}"
+echo -e "${GOOGLE_BLUE}3. Or revert your recent changes${NC}"
+
+echo -e "\n${WARNING_AMBER}🔧 Quick Fix Commands (if you have SSH access):${NC}"
+echo -e "${GOOGLE_BLUE}# Check configuration syntax${NC}"
+echo -e "ssh user@${HA_IP} 'ha core check'"
+echo -e ""
+echo -e "${GOOGLE_BLUE}# View detailed logs${NC}"
+echo -e "ssh user@${HA_IP} 'ha core logs'"
+echo -e ""
+echo -e "${GOOGLE_BLUE}# Restart in safe mode${NC}"
+echo -e "ssh user@${HA_IP} 'ha core restart --safe-mode'"
+
+echo -e "\n${GOOGLE_BLUE}📝 Common Configuration Fixes:${NC}"
+
+cat > /tmp/ha_config_fix_guide.yaml << 'EOF'
+# COMMON CONFIGURATION ERRORS & FIXES
+
+# ❌ WRONG (causes recovery mode):
+homeassistant
+  external_url: "https://byrdhome.duckdns.org"  # Missing colon
+    internal_url: "http://192.168.100.20:8123"    # Wrong indentation
+
+# ✅ CORRECT:
+homeassistant:
+  external_url: "https://byrdhome.duckdns.org"
+  internal_url: "http://192.168.100.20:8123"
+
+# ❌ WRONG (tabs instead of spaces):
+http:
+	external_url: "https://byrdhome.duckdns.org"  # Tab character
+
+# ✅ CORRECT (2 spaces for indentation):
+http:
+  external_url: "https://byrdhome.duckdns.org"
+
+# ❌ WRONG (missing quotes):
+http:
+  external_url: https://byrdhome.duckdns.org     # No quotes around URL
+
+# ✅ CORRECT:
+http:
+  external_url: "https://byrdhome.duckdns.org"
+EOF
+
+echo -e "${SUCCESS_GREEN}📖 Configuration guide created: /tmp/ha_config_fix_guide.yaml${NC}"
+
+echo -e "\n${GOOGLE_BLUE}🎯 Immediate Action Plan:${NC}"
+echo -e "${WARNING_AMBER}1. Access Supervisor: http://${HA_IP}:4357${NC}"
+echo -e "${WARNING_AMBER}2. Check Home Assistant logs for specific error${NC}"
+echo -e "${WARNING_AMBER}3. Fix configuration.yaml syntax${NC}"
+echo -e "${WARNING_AMBER}4. Restart Home Assistant${NC}"
+
+echo -e "\n${SUCCESS_GREEN}💡 Pro Tips:${NC}"
+echo -e "${GOOGLE_BLUE}• Always validate YAML syntax before saving${NC}"
+echo -e "${GOOGLE_BLUE}• Use 2 spaces for indentation (never tabs)${NC}"
+echo -e "${GOOGLE_BLUE}• Keep a backup of working configuration.yaml${NC}"
+echo -e "${GOOGLE_BLUE}• Test changes gradually, not all at once${NC}"
+
+echo -e "\n${SUCCESS_GREEN}🧙‍♂️ Recovery assistance ready! Fix the config and restart! ⚡${NC}"

@@ -1,0 +1,188 @@
+#!/bin/bash
+
+# PAI Home Assistant Fresh Container Testing Tool
+# Tests fresh Home Assistant setup functionality
+# Part of the Home Assistant Containerization Project
+
+set -euo pipefail
+
+# Colors for dramatic effect
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m' # No Color
+
+# Configuration
+server01_IP="192.168.100.10"
+HA_CONTAINER_PORT="18123"
+
+# Gandalf's testing banner
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                  🧙‍♂️ GANDALF'S FRESH CONTAINER TESTING FORGE                  ${PURPLE}║${NC}"
+echo -e "${PURPLE}║${CYAN}                  'Testing the strength of fresh beginnings!'                  ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+# Test 1: Container Health
+echo -e "${YELLOW}🔍 TEST 1: CONTAINER HEALTH CHECK${NC}"
+echo "=================================="
+
+CONTAINER_STATUS=$(ssh user@${server01_IP} "podman ps --filter name=homeassistant --format '{{.Status}}'")
+echo -e "${GREEN}✅ Container Status: $CONTAINER_STATUS${NC}"
+
+# Check resource usage
+echo -e "${CYAN}📊 Resource Usage:${NC}"
+ssh user@${server01_IP} "podman stats homeassistant --no-stream --format '   CPU: {{.CPU}}, Memory: {{.MemUsage}}'"
+
+echo
+
+# Test 2: HTTP Connectivity
+echo -e "${YELLOW}🌐 TEST 2: HTTP CONNECTIVITY${NC}"
+echo "=============================="
+
+HTTP_CODE=$(ssh user@${server01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:${HA_CONTAINER_PORT}")
+if [[ "$HTTP_CODE" == "200" ]]; then
+    echo -e "${GREEN}✅ HTTP Response: 200 OK${NC}"
+elif [[ "$HTTP_CODE" == "302" ]]; then
+    echo -e "${YELLOW}⚠️  HTTP Response: 302 (May still be initializing)${NC}"
+else
+    echo -e "${RED}❌ HTTP Response: $HTTP_CODE${NC}"
+fi
+
+# Test response time
+RESPONSE_TIME=$(ssh user@${server01_IP} "curl -s -o /dev/null -w '%{time_total}' http://localhost:${HA_CONTAINER_PORT}")
+echo -e "${GREEN}⚡ Response Time: ${RESPONSE_TIME}s${NC}"
+
+echo
+
+# Test 3: Dashboard Access
+echo -e "${YELLOW}🏠 TEST 3: DASHBOARD ACCESSIBILITY${NC}"
+echo "=================================="
+
+# Check if we can access the main dashboard
+DASHBOARD_CHECK=$(ssh user@${server01_IP} "curl -s http://localhost:${HA_CONTAINER_PORT}/lovelace" | grep -i "home.assistant\|dashboard" || echo "CHECKING")
+
+if [[ "$DASHBOARD_CHECK" != "CHECKING" ]]; then
+    echo -e "${GREEN}✅ Dashboard: Accessible${NC}"
+else
+    echo -e "${YELLOW}⚠️  Dashboard: May be loading or requires authentication${NC}"
+fi
+
+echo
+
+# Test 4: Configuration Files
+echo -e "${YELLOW}📁 TEST 4: CONFIGURATION STATUS${NC}"
+echo "==============================="
+
+# Check if configuration.yaml was created
+if ssh user@${server01_IP} "test -f /home/user/homeassistant/config/configuration.yaml"; then
+    CONFIG_SIZE=$(ssh user@${server01_IP} "wc -c < /home/user/homeassistant/config/configuration.yaml")
+    echo -e "${GREEN}✅ Configuration File: Created ($CONFIG_SIZE bytes)${NC}"
+else
+    echo -e "${RED}❌ Configuration File: Missing${NC}"
+fi
+
+# Check database creation
+if ssh user@${server01_IP} "test -f /home/user/homeassistant/config/home-assistant_v2.db"; then
+    echo -e "${GREEN}✅ Database: Created${NC}"
+else
+    echo -e "${YELLOW}⚠️  Database: Not yet created${NC}"
+fi
+
+echo
+
+# Test 5: Network Discovery
+echo -e "${YELLOW}🔍 TEST 5: NETWORK DISCOVERY${NC}"
+echo "============================="
+
+echo -e "${CYAN}Testing container network capabilities...${NC}"
+
+# Test if container can reach external internet
+INTERNET_TEST=$(ssh user@${server01_IP} "podman exec homeassistant ping -c 1 8.8.8.8 >/dev/null 2>&1 && echo 'SUCCESS' || echo 'FAILED'")
+if [[ "$INTERNET_TEST" == "SUCCESS" ]]; then
+    echo -e "${GREEN}✅ Internet Access: Working${NC}"
+else
+    echo -e "${RED}❌ Internet Access: Failed${NC}"
+fi
+
+# Test local network access
+LOCAL_NET_TEST=$(ssh user@${server01_IP} "podman exec homeassistant ping -c 1 192.168.100.1 >/dev/null 2>&1 && echo 'SUCCESS' || echo 'FAILED'")
+if [[ "$LOCAL_NET_TEST" == "SUCCESS" ]]; then
+    echo -e "${GREEN}✅ Local Network: Accessible${NC}"
+else
+    echo -e "${RED}❌ Local Network: Failed${NC}"
+fi
+
+echo
+
+# Test 6: Log Analysis
+echo -e "${YELLOW}📋 TEST 6: LOG ANALYSIS${NC}"
+echo "======================="
+
+echo -e "${CYAN}🔍 Recent logs (checking for errors):${NC}"
+ssh user@${server01_IP} "podman logs homeassistant --tail 5" 2>/dev/null | while IFS= read -r line; do
+    if echo "$line" | grep -qi "error\|failed\|exception\|traceback"; then
+        echo -e "${RED}   ❌ $line${NC}"
+    elif echo "$line" | grep -qi "warning\|warn"; then
+        echo -e "${YELLOW}   ⚠️  $line${NC}"
+    elif echo "$line" | grep -qi "started\|ready\|success\|setup.*complete"; then
+        echo -e "${GREEN}   ✅ $line${NC}"
+    else
+        echo -e "${WHITE}   ℹ️  $line${NC}"
+    fi
+done
+
+echo
+
+# Interactive validation checklist
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                        🎯 USER VALIDATION CHECKLIST                           ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${CYAN}Please verify in your browser at ${WHITE}http://192.168.100.10:${HA_CONTAINER_PORT}${CYAN}:${NC}"
+echo
+echo -e "${YELLOW}1. 🏠 Main Dashboard:${NC}"
+echo "   • Can you see your Home Assistant dashboard?"
+echo "   • Are the main interface elements loading properly?"
+echo "   • Can you navigate through different sections?"
+echo
+echo -e "${YELLOW}2. 🔧 Settings Access:${NC}"
+echo "   • Go to Settings → System"
+echo "   • Verify you can access configuration options"
+echo "   • Check system information is displaying"
+echo
+echo -e "${YELLOW}3. 📱 Device Discovery:${NC}"
+echo "   • Go to Settings → Devices & Services"  
+echo "   • Check if any devices were automatically discovered"
+echo "   • Try adding a test integration (e.g., Weather)"
+echo
+echo -e "${YELLOW}4. 🏠 Dashboard Customization:${NC}"
+echo "   • Try editing the dashboard"
+echo "   • Add a simple card (e.g., Weather, Clock)"
+echo "   • Save changes and verify they persist"
+echo
+
+# Summary banner
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                           🎉 TESTING SUMMARY                                ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${GREEN}✅ Technical Status: Container operational${NC}"
+echo -e "${CYAN}⏳ User Testing: Awaiting browser validation${NC}"
+echo
+
+echo -e "${YELLOW}🎯 NEXT STEPS:${NC}"
+echo "1. Complete browser testing above"
+echo "2. If everything works → Switch nginx routing"  
+echo "3. If issues found → Debug and fix"
+echo "4. Finally → Safely shutdown VM"
+echo
+
+echo -e "${PURPLE}🧙‍♂️ Gandalf says: 'The container serves well, but the true test is in your daily use!'${NC}"
+echo

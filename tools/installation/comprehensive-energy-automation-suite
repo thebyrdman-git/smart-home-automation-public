@@ -1,0 +1,1466 @@
+#!/bin/bash
+
+# PAI Comprehensive Energy Automation Suite
+# Complete home energy management system for maximum savings
+# Private version with real infrastructure details
+
+set -euo pipefail
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m'
+
+# User configuration
+server01_IP="192.168.100.10"
+HA_CONFIG_PATH="/home/user/homeassistant/config"
+HOME_DOMAIN="home.example.com"
+
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}           ⚡ COMPREHENSIVE ENERGY AUTOMATION SUITE ⚡                        ${PURPLE}║${NC}"
+echo -e "${PURPLE}║${CYAN}              'Maximum home energy savings with intelligent automation'        ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${YELLOW}🏡 COMPREHENSIVE ENERGY SAVING CATEGORIES${NC}"
+echo "========================================="
+echo
+
+echo -e "${CYAN}💡 1. ENTERTAINMENT & GAMING AUTOMATION${NC}"
+echo -e "${WHITE}   🎮 Xbox auto-shutdown (idle detection)${NC}"
+echo -e "${WHITE}   📺 TV sleep mode automation${NC}"
+echo -e "${WHITE}   🎵 Audio system standby scheduling${NC}"
+echo -e "${WHITE}   💻 Computer hibernation triggers${NC}"
+
+echo -e "${CYAN}🌡️  2. CLIMATE CONTROL OPTIMIZATION${NC}"
+echo -e "${WHITE}   🏠 Smart thermostat scheduling${NC}"
+echo -e "${WHITE}   🪟 Window sensor-based HVAC control${NC}"
+echo -e "${WHITE}   🌙 Night setback automation${NC}"
+echo -e "${WHITE}   🏖️  Vacation mode energy reduction${NC}"
+
+echo -e "${CYAN}💡 3. LIGHTING INTELLIGENCE${NC}"
+echo -e "${WHITE}   🌅 Sunrise/sunset automation${NC}"
+echo -e "${WHITE}   👥 Occupancy-based lighting${NC}"
+echo -e "${WHITE}   🔆 Daylight harvesting${NC}"
+echo -e "${WHITE}   💤 Sleep mode dimming${NC}"
+
+echo -e "${CYAN}🔌 4. DEVICE MANAGEMENT${NC}"
+echo -e "${WHITE}   📱 Charger auto-disconnect${NC}"
+echo -e "${WHITE}   🖥️  Monitor power management${NC}"
+echo -e "${WHITE}   🔌 Smart plug scheduling${NC}"
+echo -e "${WHITE}   ⚡ Phantom load elimination${NC}"
+
+echo -e "${CYAN}🏠 5. WHOLE HOME INTELLIGENCE${NC}"
+echo -e "${WHITE}   🚪 Departure detection automation${NC}"
+echo -e "${WHITE}   🛌 Bedtime energy reduction${NC}"
+echo -e "${WHITE}   ⏰ Time-of-use optimization${NC}"
+echo -e "${WHITE}   📊 Real-time usage monitoring${NC}"
+
+echo
+echo -e "${GREEN}🎯 ESTIMATED ANNUAL SAVINGS: \$300-500+${NC}"
+echo
+
+# Energy Automation Categories
+create_entertainment_automations() {
+    echo -e "${CYAN}🎮 Creating Entertainment Energy Automations...${NC}"
+    
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/automations/entertainment_energy.yaml << 'EOF'
+# Entertainment & Gaming Energy Automation Suite
+# Comprehensive automation for entertainment devices
+
+automation:
+  # Xbox Smart Energy Management
+  - id: 'xbox_smart_shutdown'
+    alias: 'Xbox Smart Energy Shutdown'
+    description: 'Intelligent Xbox shutdown based on usage patterns and time'
+    
+    trigger:
+      # Multiple trigger conditions
+      - platform: time
+        at: '22:00:00'  # 10 PM weekday shutdown
+      - platform: time
+        at: '23:30:00'  # 11:30 PM weekend shutdown
+      - platform: state
+        entity_id: media_player.xbox_one
+        to: 'idle'
+        for:
+          hours: 1
+    
+    condition:
+      - condition: and
+        conditions:
+          # Only if Xbox is on
+          - condition: state
+            entity_id: media_player.xbox_one
+            state: 'on'
+          
+          # Weekday vs weekend logic
+          - condition: or
+            conditions:
+              # Weekday: 10 PM or later AND idle for 1+ hours
+              - condition: and
+                conditions:
+                  - condition: time
+                    after: '22:00:00'
+                    weekday:
+                      - mon
+                      - tue
+                      - wed
+                      - thu
+                      - sun
+                  - condition: template
+                    value_template: >
+                      {% set idle_time = (as_timestamp(now()) - as_timestamp(states.media_player.xbox_one.attributes.get('last_activity', now()))) / 3600 %}
+                      {{ idle_time >= 1.0 }}
+              
+              # Weekend: 11:30 PM or later AND idle for 2+ hours
+              - condition: and
+                conditions:
+                  - condition: time
+                    after: '23:30:00'
+                    weekday:
+                      - fri
+                      - sat
+                  - condition: template
+                    value_template: >
+                      {% set idle_time = (as_timestamp(now()) - as_timestamp(states.media_player.xbox_one.attributes.get('last_activity', now()))) / 3600 %}
+                      {{ idle_time >= 2.0 }}
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.xbox_one
+      
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '🎮 Xbox Energy Saver'
+          message: >
+            Xbox shut down automatically ({{ (as_timestamp(now()) - as_timestamp(states.media_player.xbox_one.attributes.get('last_activity', now()))) / 3600 | round(1) }}h idle).
+            Estimated savings: \$0.15/night. Total monthly: ~\$4.50
+          data:
+            actions:
+              - action: 'TURN_ON_XBOX'
+                title: 'Turn Back On'
+
+  # TV Sleep Mode Automation
+  - id: 'tv_sleep_mode'
+    alias: 'TV Smart Sleep Mode'
+    description: 'Turn off TV when no activity detected'
+    
+    trigger:
+      - platform: state
+        entity_id: media_player.living_room_tv
+        to: 'paused'
+        for:
+          minutes: 30
+      - platform: time
+        at: '01:00:00'  # 1 AM absolute cutoff
+    
+    condition:
+      - condition: state
+        entity_id: media_player.living_room_tv
+        state: 'on'
+      
+      # Don't turn off if someone is still awake (motion detected recently)
+      - condition: template
+        value_template: >
+          {{ as_timestamp(now()) - as_timestamp(states.binary_sensor.living_room_motion.last_changed) > 1800 }}
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.living_room_tv
+      
+      - service: logbook.log
+        data:
+          name: 'Energy Automation'
+          message: 'TV turned off automatically - estimated savings: \$0.08/night'
+
+  # Audio System Standby
+  - id: 'audio_system_standby'
+    alias: 'Audio System Smart Standby'
+    description: 'Put audio system in standby when not in use'
+    
+    trigger:
+      - platform: state
+        entity_id: media_player.home_audio_system
+        to: 'paused'
+        for:
+          minutes: 45
+    
+    condition:
+      - condition: state
+        entity_id: media_player.home_audio_system
+        state: 'paused'
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.home_audio_system
+
+  # Computer Hibernation Trigger  
+  - id: 'computer_hibernation'
+    alias: 'Computer Smart Hibernation'
+    description: 'Hibernate computers when idle'
+    
+    trigger:
+      - platform: time
+        at: '02:00:00'  # 2 AM hibernation
+    
+    condition:
+      # Only if no one is home or everyone is asleep
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: alarm_control_panel.home_alarm
+            state: 'armed_away'
+          - condition: and
+            conditions:
+              - condition: time
+                after: '01:30:00'
+                before: '06:00:00'
+              - condition: state
+                entity_id: binary_sensor.bedroom_motion
+                state: 'off'
+                for:
+                  hours: 1
+    
+    action:
+      # Send wake-on-LAN magic packet when needed (commented for safety)
+      # - service: wake_on_lan.send_magic_packet
+      #   data:
+      #     mac: "AA:BB:CC:DD:EE:FF"
+      
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '💻 Computer Hibernation'
+          message: 'Computers entering hibernation mode for energy savings'
+EOF"
+
+    echo -e "${GREEN}✅ Entertainment energy automations created!${NC}"
+}
+
+create_climate_optimization() {
+    echo -e "${CYAN}🌡️ Creating Climate Control Optimization...${NC}"
+    
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/automations/climate_energy.yaml << 'EOF'
+# Climate Control Energy Optimization
+# Intelligent HVAC management for maximum efficiency
+
+automation:
+  # Smart Thermostat Scheduling
+  - id: 'smart_thermostat_schedule'
+    alias: 'Smart Thermostat Energy Schedule'
+    description: 'Optimize heating/cooling based on occupancy and time'
+    
+    trigger:
+      # Morning warmup
+      - platform: time
+        at: '06:30:00'
+      # Day setback
+      - platform: time
+        at: '08:30:00'
+      # Evening return
+      - platform: time
+        at: '17:30:00'
+      # Night setback
+      - platform: time
+        at: '22:00:00'
+      # Weekend adjustments
+      - platform: time
+        at: '08:00:00'
+        weekday:
+          - sat
+          - sun
+    
+    action:
+      - choose:
+          # Morning warmup (weekdays)
+          - conditions:
+              - condition: time
+                at: '06:30:00'
+                weekday:
+                  - mon
+                  - tue
+                  - wed
+                  - thu
+                  - fri
+            sequence:
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'winter' %}
+                      70
+                    {% else %}
+                      76
+                    {% endif %}
+          
+          # Day setback (when away)
+          - conditions:
+              - condition: time
+                at: '08:30:00'
+              - condition: state
+                entity_id: alarm_control_panel.home_alarm
+                state: 'armed_away'
+            sequence:
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'winter' %}
+                      65
+                    {% else %}
+                      78
+                    {% endif %}
+          
+          # Evening return
+          - conditions:
+              - condition: time
+                at: '17:30:00'
+            sequence:
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'winter' %}
+                      70
+                    {% else %}
+                      76
+                    {% endif %}
+          
+          # Night setback
+          - conditions:
+              - condition: time
+                at: '22:00:00'
+            sequence:
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'winter' %}
+                      68
+                    {% else %}
+                      74
+                    {% endif %}
+
+  # Window Sensor HVAC Control
+  - id: 'window_hvac_control'
+    alias: 'Window Open HVAC Shutdown'
+    description: 'Turn off HVAC when windows are open'
+    
+    trigger:
+      - platform: state
+        entity_id: 
+          - binary_sensor.bedroom_window
+          - binary_sensor.living_room_window
+          - binary_sensor.kitchen_window
+        to: 'on'
+        for:
+          minutes: 3
+    
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.outdoor_temperature
+        below: 85
+        above: 45
+    
+    action:
+      - service: climate.turn_off
+        target:
+          entity_id: climate.home_thermostat
+      
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '🪟 HVAC Energy Saver'
+          message: 'HVAC turned off - window detected open. Saving ~\$2/hour!'
+          data:
+            actions:
+              - action: 'RESUME_HVAC'
+                title: 'Resume HVAC'
+
+  # Vacation Mode Energy Reduction
+  - id: 'vacation_mode_energy'
+    alias: 'Vacation Mode Energy Reduction'
+    description: 'Extreme energy savings during vacation'
+    
+    trigger:
+      - platform: state
+        entity_id: input_boolean.vacation_mode
+        to: 'on'
+      - platform: state
+        entity_id: input_boolean.vacation_mode
+        to: 'off'
+    
+    action:
+      - choose:
+          # Vacation mode ON
+          - conditions:
+              - condition: state
+                entity_id: input_boolean.vacation_mode
+                state: 'on'
+            sequence:
+              # Extreme thermostat setback
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'winter' %}
+                      55
+                    {% else %}
+                      85
+                    {% endif %}
+              
+              # Turn off water heater
+              - service: switch.turn_off
+                target:
+                  entity_id: switch.water_heater
+              
+              # Unplug non-essential devices
+              - service: switch.turn_off
+                target:
+                  entity_id:
+                    - switch.entertainment_center
+                    - switch.office_equipment
+                    - switch.guest_room_devices
+              
+              - service: notify.mobile_app_user_phone
+                data:
+                  title: '🏖️ Vacation Energy Mode'
+                  message: 'Extreme energy savings activated. Estimated savings: \$15-25/day!'
+          
+          # Vacation mode OFF
+          - conditions:
+              - condition: state
+                entity_id: input_boolean.vacation_mode
+                state: 'off'
+            sequence:
+              # Restore normal thermostat
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: 70
+              
+              # Turn on water heater
+              - service: switch.turn_on
+                target:
+                  entity_id: switch.water_heater
+              
+              # Restore essential devices
+              - service: switch.turn_on
+                target:
+                  entity_id:
+                    - switch.entertainment_center
+                    - switch.office_equipment
+EOF"
+
+    echo -e "${GREEN}✅ Climate optimization automations created!${NC}"
+}
+
+create_lighting_intelligence() {
+    echo -e "${CYAN}💡 Creating Lighting Intelligence...${NC}"
+    
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/automations/lighting_energy.yaml << 'EOF'
+# Lighting Intelligence & Energy Optimization
+# Smart lighting control for maximum efficiency and comfort
+
+automation:
+  # Sunrise/Sunset Automation
+  - id: 'daylight_lighting_control'
+    alias: 'Daylight Harvesting Lighting'
+    description: 'Adjust lighting based on natural daylight'
+    
+    trigger:
+      - platform: sun
+        event: sunrise
+        offset: '-00:30:00'  # 30 minutes before sunrise
+      - platform: sun
+        event: sunset
+        offset: '00:30:00'   # 30 minutes after sunset
+      - platform: numeric_state
+        entity_id: sensor.outdoor_light_level
+        above: 10000  # Bright daylight
+      - platform: numeric_state
+        entity_id: sensor.outdoor_light_level
+        below: 2000   # Low light
+    
+    action:
+      - choose:
+          # Bright daylight - turn off unnecessary lights
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.outdoor_light_level
+                above: 8000
+              - condition: time
+                after: '08:00:00'
+                before: '18:00:00'
+            sequence:
+              - service: light.turn_off
+                target:
+                  entity_id:
+                    - light.kitchen_under_cabinet
+                    - light.living_room_accent
+                    - light.hallway_lights
+              
+              - service: logbook.log
+                data:
+                  name: 'Energy Automation'
+                  message: 'Daylight harvesting - turned off lights (saving ~\$0.50/day)'
+          
+          # Low light - turn on essential lights
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.outdoor_light_level
+                below: 3000
+              - condition: state
+                entity_id: binary_sensor.home_occupied
+                state: 'on'
+            sequence:
+              - service: light.turn_on
+                target:
+                  entity_id:
+                    - light.kitchen_main
+                    - light.living_room_main
+                data:
+                  brightness_pct: 70
+
+  # Occupancy-Based Lighting
+  - id: 'occupancy_lighting'
+    alias: 'Occupancy-Based Smart Lighting'
+    description: 'Turn lights on/off based on room occupancy'
+    
+    trigger:
+      - platform: state
+        entity_id:
+          - binary_sensor.kitchen_motion
+          - binary_sensor.living_room_motion
+          - binary_sensor.bedroom_motion
+          - binary_sensor.bathroom_motion
+          - binary_sensor.office_motion
+        to: 'on'
+      - platform: state
+        entity_id:
+          - binary_sensor.kitchen_motion
+          - binary_sensor.living_room_motion
+          - binary_sensor.bedroom_motion
+          - binary_sensor.bathroom_motion
+          - binary_sensor.office_motion
+        to: 'off'
+        for:
+          minutes: 5  # 5-minute delay before turning off
+    
+    action:
+      - choose:
+          # Kitchen motion
+          - conditions:
+              - condition: trigger
+                id: binary_sensor.kitchen_motion
+              - condition: state
+                entity_id: binary_sensor.kitchen_motion
+                state: 'on'
+            sequence:
+              - service: light.turn_on
+                target:
+                  entity_id: light.kitchen_main
+                data:
+                  brightness_pct: >
+                    {% if now().hour < 7 or now().hour > 22 %}
+                      30
+                    {% else %}
+                      80
+                    {% endif %}
+          
+          # Kitchen motion off
+          - conditions:
+              - condition: trigger
+                id: binary_sensor.kitchen_motion
+              - condition: state
+                entity_id: binary_sensor.kitchen_motion
+                state: 'off'
+            sequence:
+              - service: light.turn_off
+                target:
+                  entity_id: 
+                    - light.kitchen_main
+                    - light.kitchen_under_cabinet
+
+  # Sleep Mode Lighting
+  - id: 'sleep_mode_lighting'
+    alias: 'Sleep Mode Energy Reduction'
+    description: 'Dim and turn off lights for bedtime'
+    
+    trigger:
+      - platform: time
+        at: '22:30:00'
+      - platform: state
+        entity_id: input_boolean.sleep_mode
+        to: 'on'
+    
+    condition:
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: input_boolean.sleep_mode
+            state: 'on'
+          - condition: time
+            after: '22:30:00'
+            before: '06:00:00'
+    
+    action:
+      # Gradually dim lights over 30 minutes
+      - service: light.turn_on
+        target:
+          entity_id:
+            - light.living_room_main
+            - light.kitchen_main
+        data:
+          brightness_pct: 20
+          transition: 1800  # 30 minutes
+      
+      # Turn off accent lighting immediately
+      - service: light.turn_off
+        target:
+          entity_id:
+            - light.under_cabinet_lights
+            - light.accent_lighting
+            - light.outdoor_decorative
+      
+      # Schedule complete shutoff
+      - delay: '01:30:00'  # 1.5 hours later
+      - service: light.turn_off
+        target:
+          entity_id:
+            - light.living_room_main
+            - light.kitchen_main
+
+  # Phantom Load Lighting Control
+  - id: 'phantom_load_lighting'
+    alias: 'Eliminate Lighting Phantom Loads'
+    description: 'Turn off devices with standby power consumption'
+    
+    trigger:
+      - platform: time
+        at: '01:00:00'  # 1 AM daily
+    
+    condition:
+      - condition: state
+        entity_id: alarm_control_panel.home_alarm
+        state: 'armed_night'
+    
+    action:
+      # Turn off smart switches that draw phantom power
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.decorative_lighting_power
+            - switch.landscape_lighting_transformer
+            - switch.holiday_lighting
+      
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '💡 Phantom Load Eliminated'
+          message: 'Turned off standby lighting loads. Saving ~\$0.25/night!'
+EOF"
+
+    echo -e "${GREEN}✅ Lighting intelligence automations created!${NC}"
+}
+
+create_device_management() {
+    echo -e "${CYAN}🔌 Creating Device Management Automations...${NC}"
+    
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/automations/device_energy.yaml << 'EOF'
+# Device Energy Management
+# Smart control of individual devices for maximum efficiency
+
+automation:
+  # Smart Charger Management
+  - id: 'smart_charger_management'
+    alias: 'Smart Charger Auto-Disconnect'
+    description: 'Disconnect chargers when devices are fully charged'
+    
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.phone_battery_level
+        above: 95
+        for:
+          minutes: 15
+      - platform: numeric_state
+        entity_id: sensor.tablet_battery_level
+        above: 95
+        for:
+          minutes: 15
+      - platform: numeric_state
+        entity_id: sensor.laptop_battery_level
+        above: 95
+        for:
+          minutes: 15
+    
+    action:
+      - choose:
+          # Phone charger
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.phone_battery_level
+                above: 95
+            sequence:
+              - service: switch.turn_off
+                target:
+                  entity_id: switch.bedside_phone_charger
+              
+              - service: notify.mobile_app_user_phone
+                data:
+                  title: '🔋 Smart Charging Complete'
+                  message: 'Phone charger disconnected at 95%. Prevents overcharging and saves phantom power!'
+          
+          # Tablet charger
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.tablet_battery_level
+                above: 95
+            sequence:
+              - service: switch.turn_off
+                target:
+                  entity_id: switch.office_tablet_charger
+          
+          # Laptop charger
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.laptop_battery_level
+                above: 95
+            sequence:
+              - service: switch.turn_off
+                target:
+                  entity_id: switch.office_laptop_charger
+
+  # Monitor Power Management
+  - id: 'monitor_power_management'
+    alias: 'Smart Monitor Power Control'
+    description: 'Turn off monitors when not in use'
+    
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.office_motion
+        to: 'off'
+        for:
+          minutes: 10
+      - platform: time
+        at: '23:00:00'  # 11 PM absolute shutoff
+    
+    condition:
+      - condition: state
+        entity_id: switch.office_monitors
+        state: 'on'
+    
+    action:
+      - service: switch.turn_off
+        target:
+          entity_id: switch.office_monitors
+      
+      - service: logbook.log
+        data:
+          name: 'Energy Automation'
+          message: 'Office monitors turned off automatically - saving ~\$0.30/day'
+
+  # Smart Plug Scheduling
+  - id: 'smart_plug_scheduling'
+    alias: 'Smart Plug Energy Scheduling'
+    description: 'Schedule non-essential devices on smart plugs'
+    
+    trigger:
+      # Morning activation
+      - platform: time
+        at: '07:00:00'
+      # Evening deactivation
+      - platform: time
+        at: '23:00:00'
+      # Weekend different schedule
+      - platform: time
+        at: '08:30:00'
+        weekday:
+          - sat
+          - sun
+    
+    action:
+      - choose:
+          # Morning activation (weekdays)
+          - conditions:
+              - condition: time
+                at: '07:00:00'
+                weekday:
+                  - mon
+                  - tue
+                  - wed
+                  - thu
+                  - fri
+            sequence:
+              - service: switch.turn_on
+                target:
+                  entity_id:
+                    - switch.coffee_maker
+                    - switch.office_equipment
+                    - switch.router_switch  # Smart plug controlling router
+          
+          # Evening deactivation
+          - conditions:
+              - condition: time
+                at: '23:00:00'
+            sequence:
+              - service: switch.turn_off
+                target:
+                  entity_id:
+                    - switch.coffee_maker
+                    - switch.decorative_devices
+                    - switch.guest_room_outlets
+          
+          # Weekend morning (later start)
+          - conditions:
+              - condition: time
+                at: '08:30:00'
+                weekday:
+                  - sat
+                  - sun
+            sequence:
+              - service: switch.turn_on
+                target:
+                  entity_id:
+                    - switch.coffee_maker
+                    - switch.weekend_devices
+
+  # Phantom Load Elimination
+  - id: 'phantom_load_elimination'
+    alias: 'Daily Phantom Load Sweep'
+    description: 'Turn off devices that consume standby power'
+    
+    trigger:
+      - platform: time
+        at: '02:00:00'  # 2 AM daily sweep
+    
+    condition:
+      - condition: state
+        entity_id: alarm_control_panel.home_alarm
+        state: 'armed_night'
+    
+    action:
+      # Turn off devices with known phantom loads
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.printer_power
+            - switch.scanner_power
+            - switch.backup_router
+            - switch.cable_box_power
+            - switch.sound_bar_power
+            - switch.gaming_accessories
+      
+      # Send summary notification
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '🔌 Phantom Load Sweep Complete'
+          message: 'Eliminated standby power from 6 devices. Estimated savings: \$0.75/night!'
+          data:
+            group: 'energy_savings'
+
+  # Appliance Load Balancing
+  - id: 'appliance_load_balancing'
+    alias: 'Smart Appliance Load Balancing'
+    description: 'Prevent multiple high-power appliances from running simultaneously'
+    
+    trigger:
+      - platform: state
+        entity_id:
+          - switch.dishwasher
+          - switch.washing_machine
+          - switch.dryer
+          - binary_sensor.oven_on
+        to: 'on'
+    
+    condition:
+      # Check if multiple high-power devices are already on
+      - condition: template
+        value_template: >
+          {{ states('switch.dishwasher') == 'on' and 
+             states('switch.washing_machine') == 'on' and
+             states('switch.dryer') == 'on' }}
+    
+    action:
+      # Delay one of the appliances to prevent peak load
+      - service: switch.turn_off
+        target:
+          entity_id: >
+            {% if trigger.entity_id == 'switch.dryer' %}
+              switch.dryer
+            {% else %}
+              switch.dishwasher
+            {% endif %}
+      
+      # Schedule restart in 30 minutes
+      - delay: '00:30:00'
+      - service: switch.turn_on
+        target:
+          entity_id: >
+            {% if trigger.entity_id == 'switch.dryer' %}
+              switch.dryer
+            {% else %}
+              switch.dishwasher
+            {% endif %}
+      
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '⚡ Load Balancing Active'
+          message: 'Delayed appliance start to prevent peak energy usage. Saving on demand charges!'
+EOF"
+
+    echo -e "${GREEN}✅ Device management automations created!${NC}"
+}
+
+create_whole_home_intelligence() {
+    echo -e "${CYAN}🏠 Creating Whole Home Intelligence...${NC}"
+    
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/automations/whole_home_energy.yaml << 'EOF'
+# Whole Home Energy Intelligence
+# Comprehensive automation for maximum home energy efficiency
+
+automation:
+  # Departure Detection Energy Mode
+  - id: 'departure_energy_mode'
+    alias: 'Departure Detection Energy Savings'
+    description: 'Activate energy savings when everyone leaves'
+    
+    trigger:
+      - platform: state
+        entity_id: alarm_control_panel.home_alarm
+        to: 'armed_away'
+      - platform: zone
+        entity_id: 
+          - device_tracker.user_phone
+          - device_tracker.family_phone_2
+        zone: zone.home
+        event: leave
+    
+    condition:
+      # Ensure no one is home
+      - condition: state
+        entity_id: alarm_control_panel.home_alarm
+        state: 'armed_away'
+      - condition: state
+        entity_id: group.family_presence
+        state: 'not_home'
+    
+    action:
+      # Thermostat setback
+      - service: climate.set_temperature
+        target:
+          entity_id: climate.home_thermostat
+        data:
+          temperature: >
+            {% if states('sensor.season') == 'winter' %}
+              65
+            {% else %}
+              76
+            {% endif %}
+      
+      # Turn off non-essential devices
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.entertainment_center_power
+            - switch.office_equipment_power
+            - switch.guest_room_power
+            - switch.decorative_lighting
+      
+      # Set water heater to economy mode
+      - service: water_heater.set_operation_mode
+        target:
+          entity_id: water_heater.main
+        data:
+          operation_mode: 'eco'
+      
+      # Turn off unnecessary lights
+      - service: light.turn_off
+        target:
+          entity_id: all
+      
+      # Enable security lighting only
+      - service: light.turn_on
+        target:
+          entity_id:
+            - light.front_porch
+            - light.back_door
+        data:
+          brightness_pct: 30
+      
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '🏠 Departure Energy Mode'
+          message: 'House in energy saving mode. Estimated savings: \$3-5/day!'
+
+  # Bedtime Energy Reduction
+  - id: 'bedtime_energy_reduction'
+    alias: 'Bedtime Whole House Energy Reduction'
+    description: 'Reduce energy consumption for nighttime'
+    
+    trigger:
+      - platform: time
+        at: '22:00:00'
+      - platform: state
+        entity_id: input_boolean.bedtime_mode
+        to: 'on'
+    
+    action:
+      # Lower thermostat for sleep comfort and savings
+      - service: climate.set_temperature
+        target:
+          entity_id: climate.home_thermostat
+        data:
+          temperature: >
+            {% if states('sensor.season') == 'winter' %}
+              68
+            {% else %}
+              72
+            {% endif %}
+      
+      # Turn off non-bedroom entertainment
+      - service: media_player.turn_off
+        target:
+          entity_id:
+            - media_player.living_room_tv
+            - media_player.kitchen_speakers
+            - media_player.office_computer
+      
+      # Dim pathway lighting
+      - service: light.turn_on
+        target:
+          entity_id:
+            - light.hallway
+            - light.bathroom_night
+        data:
+          brightness_pct: 15
+      
+      # Turn off office and kitchen lighting
+      - service: light.turn_off
+        target:
+          entity_id:
+            - light.office_all
+            - light.kitchen_under_cabinet
+            - light.living_room_accent
+      
+      # Schedule water heater for morning
+      - service: water_heater.set_operation_mode
+        target:
+          entity_id: water_heater.main
+        data:
+          operation_mode: 'eco'
+      
+      - service: logbook.log
+        data:
+          name: 'Energy Automation'
+          message: 'Bedtime energy reduction activated - saving ~\$2-3/night'
+
+  # Time-of-Use Optimization
+  - id: 'time_of_use_optimization'
+    alias: 'Time-of-Use Energy Optimization'
+    description: 'Optimize energy usage based on utility rates'
+    
+    trigger:
+      # Peak hours (2 PM - 8 PM weekdays)
+      - platform: time
+        at: '14:00:00'
+      # Off-peak hours (10 PM - 6 AM)
+      - platform: time
+        at: '22:00:00'
+      # Super off-peak weekend
+      - platform: time
+        at: '00:01:00'
+        weekday:
+          - sat
+          - sun
+    
+    action:
+      - choose:
+          # Peak hours - reduce consumption
+          - conditions:
+              - condition: time
+                after: '14:00:00'
+                before: '20:00:00'
+                weekday:
+                  - mon
+                  - tue
+                  - wed
+                  - thu
+                  - fri
+            sequence:
+              # Increase thermostat setpoint to reduce AC load
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'summer' %}
+                      77
+                    {% else %}
+                      69
+                    {% endif %}
+              
+              # Delay non-essential appliances
+              - service: switch.turn_off
+                target:
+                  entity_id:
+                    - switch.dishwasher
+                    - switch.pool_pump
+                    - switch.electric_vehicle_charger
+              
+              - service: notify.mobile_app_user_phone
+                data:
+                  title: '⚡ Peak Hours - Reducing Load'
+                  message: 'Peak rate period active. Delaying appliances saves ~\$5-8/day!'
+          
+          # Off-peak hours - run efficient appliances
+          - conditions:
+              - condition: time
+                after: '22:00:00'
+            sequence:
+              # Run delayed appliances
+              - service: switch.turn_on
+                target:
+                  entity_id:
+                    - switch.dishwasher
+                    - switch.pool_pump
+                    - switch.electric_vehicle_charger
+              
+              # Pre-cool/heat house for tomorrow
+              - service: climate.set_temperature
+                target:
+                  entity_id: climate.home_thermostat
+                data:
+                  temperature: >
+                    {% if states('sensor.season') == 'summer' %}
+                      74
+                    {% else %}
+                      71
+                    {% endif %}
+
+  # Real-Time Usage Monitoring and Alerts
+  - id: 'usage_monitoring_alerts'
+    alias: 'Real-Time Energy Usage Alerts'
+    description: 'Monitor and alert on high energy usage'
+    
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.whole_house_power
+        above: 5000  # 5kW threshold
+        for:
+          minutes: 5
+      - platform: numeric_state
+        entity_id: sensor.daily_energy_cost
+        above: 15  # \$15/day threshold
+    
+    action:
+      - choose:
+          # High instantaneous power
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.whole_house_power
+                above: 5000
+            sequence:
+              - service: notify.mobile_app_user_phone
+                data:
+                  title: '⚡ High Power Usage Alert'
+                  message: >
+                    Current usage: {{ states('sensor.whole_house_power') }}W
+                    Check for unnecessary devices running!
+                  data:
+                    actions:
+                      - action: 'VIEW_ENERGY_DASHBOARD'
+                        title: 'View Dashboard'
+          
+          # High daily cost
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.daily_energy_cost
+                above: 15
+            sequence:
+              - service: notify.mobile_app_user_phone
+                data:
+                  title: '💰 High Energy Cost Alert'
+                  message: >
+                    Today's cost: \${{ states('sensor.daily_energy_cost') }}
+                    Above normal usage - investigate high consumers!
+
+  # Weekly Energy Report
+  - id: 'weekly_energy_report'
+    alias: 'Weekly Energy Savings Report'
+    description: 'Weekly summary of energy savings achieved'
+    
+    trigger:
+      - platform: time
+        at: '09:00:00'
+        weekday:
+          - sun
+    
+    action:
+      - service: notify.mobile_app_user_phone
+        data:
+          title: '📊 Weekly Energy Report'
+          message: >
+            This Week's Savings Summary:
+            
+            Xbox Auto-Shutdown: \${{ states('sensor.xbox_weekly_savings') }}
+            Climate Optimization: \${{ states('sensor.climate_weekly_savings') }}
+            Lighting Intelligence: \${{ states('sensor.lighting_weekly_savings') }}
+            Device Management: \${{ states('sensor.device_weekly_savings') }}
+            Time-of-Use: \${{ states('sensor.tou_weekly_savings') }}
+            
+            Total Weekly Savings: \${{ states('sensor.total_weekly_energy_savings') }}
+            Monthly Projection: \${{ (states('sensor.total_weekly_energy_savings') | float * 4.33) | round(2) }}
+            
+            Keep up the great energy efficiency! 🌟
+          data:
+            actions:
+              - action: 'VIEW_ENERGY_TRENDS'
+                title: 'View Trends'
+EOF"
+
+    echo -e "${GREEN}✅ Whole home intelligence automations created!${NC}"
+}
+
+# Main installation function
+install_comprehensive_energy_suite() {
+    echo -e "${CYAN}🚀 Installing Comprehensive Energy Automation Suite...${NC}"
+    
+    # Create automations directory
+    ssh user@${server01_IP} "mkdir -p $HA_CONFIG_PATH/automations"
+    
+    # Install all automation categories
+    create_entertainment_automations
+    create_climate_optimization
+    create_lighting_intelligence
+    create_device_management
+    create_whole_home_intelligence
+    
+    # Update configuration.yaml to include new automations
+    ssh user@${server01_IP} "
+    if ! grep -q 'automation: !include_dir_list automations/' $HA_CONFIG_PATH/configuration.yaml; then
+        echo '' >> $HA_CONFIG_PATH/configuration.yaml
+        echo '# Comprehensive Energy Automation Suite' >> $HA_CONFIG_PATH/configuration.yaml
+        echo 'automation: !include_dir_list automations/' >> $HA_CONFIG_PATH/configuration.yaml
+    fi
+    "
+    
+    # Create sensors directory first
+    ssh user@${server01_IP} "mkdir -p $HA_CONFIG_PATH/sensors"
+    
+    # Create energy monitoring sensors
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/sensors/energy_monitoring.yaml << 'EOF'
+# Energy Monitoring Sensors
+# Track energy savings from automations
+
+sensor:
+  # Weekly savings tracking
+  - platform: template
+    sensors:
+      xbox_weekly_savings:
+        friendly_name: 'Xbox Weekly Savings'
+        value_template: >
+          {% set shutdowns = states('counter.xbox_auto_shutdowns') | int %}
+          {{ (shutdowns * 0.15 * 7) | round(2) }}
+        unit_of_measurement: '$'
+      
+      climate_weekly_savings:
+        friendly_name: 'Climate Weekly Savings'
+        value_template: >
+          {% set setback_hours = states('sensor.thermostat_setback_hours') | int %}
+          {{ (setback_hours * 0.25) | round(2) }}
+        unit_of_measurement: '$'
+      
+      lighting_weekly_savings:
+        friendly_name: 'Lighting Weekly Savings'
+        value_template: >
+          {% set auto_offs = states('counter.lights_auto_off') | int %}
+          {{ (auto_offs * 0.08) | round(2) }}
+        unit_of_measurement: '$'
+      
+      device_weekly_savings:
+        friendly_name: 'Device Weekly Savings'
+        value_template: >
+          {% set phantom_eliminations = states('counter.phantom_load_eliminations') | int %}
+          {{ (phantom_eliminations * 0.75) | round(2) }}
+        unit_of_measurement: '$'
+      
+      total_weekly_energy_savings:
+        friendly_name: 'Total Weekly Energy Savings'
+        value_template: >
+          {% set xbox = states('sensor.xbox_weekly_savings') | float %}
+          {% set climate = states('sensor.climate_weekly_savings') | float %}
+          {% set lighting = states('sensor.lighting_weekly_savings') | float %}
+          {% set device = states('sensor.device_weekly_savings') | float %}
+          {{ (xbox + climate + lighting + device) | round(2) }}
+        unit_of_measurement: '$'
+EOF"
+    
+    # Create counters for tracking
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/counters.yaml << 'EOF'
+# Energy Automation Counters
+# Track automation activations for savings calculations
+
+counter:
+  xbox_auto_shutdowns:
+    name: Xbox Auto Shutdowns
+    icon: mdi:xbox
+    
+  lights_auto_off:
+    name: Lights Auto Off
+    icon: mdi:lightbulb-off
+    
+  phantom_load_eliminations:
+    name: Phantom Load Eliminations
+    icon: mdi:power-plug-off
+    
+  climate_optimizations:
+    name: Climate Optimizations
+    icon: mdi:thermostat
+EOF"
+    
+    # Update configuration.yaml for new components
+    ssh user@${server01_IP} "
+    if ! grep -q 'sensor: !include_dir_list sensors/' $HA_CONFIG_PATH/configuration.yaml; then
+        echo 'sensor: !include_dir_list sensors/' >> $HA_CONFIG_PATH/configuration.yaml
+    fi
+    
+    if ! grep -q 'counter: !include counters.yaml' $HA_CONFIG_PATH/configuration.yaml; then
+        echo 'counter: !include counters.yaml' >> $HA_CONFIG_PATH/configuration.yaml
+    fi
+    "
+    
+    # Create directories (sensors directory already created above)
+    
+    # Restart Home Assistant
+    echo -e "${CYAN}🔄 Restarting Home Assistant to load new automations...${NC}"
+    ssh user@${server01_IP} "podman restart homeassistant"
+    
+    # Wait for startup
+    sleep 30
+    
+    # Verify installation
+    echo -e "${CYAN}🔍 Verifying installation...${NC}"
+    HTTP_CODE=$(ssh user@${server01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
+    
+    if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "302" ]; then
+        echo -e "${GREEN}✅ Home Assistant restarted successfully!${NC}"
+    else
+        echo -e "${RED}❌ Home Assistant may have issues - check logs${NC}"
+    fi
+}
+
+# Energy Dashboard Creation
+create_energy_dashboard() {
+    echo -e "${CYAN}📊 Creating Energy Savings Dashboard...${NC}"
+    
+    # Create dashboards directory first
+    ssh user@${server01_IP} "mkdir -p $HA_CONFIG_PATH/dashboards"
+    
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/dashboards/energy_savings.yaml << 'EOF'
+# Energy Savings Dashboard
+# Comprehensive view of energy automation savings
+
+title: Energy Savings Command Center
+views:
+  - title: Overview
+    cards:
+      - type: statistic
+        entity: sensor.total_weekly_energy_savings
+        name: Weekly Savings
+        
+      - type: statistic
+        entity: sensor.whole_house_power
+        name: Current Usage
+        
+      - type: gauge
+        entity: sensor.daily_energy_cost
+        min: 0
+        max: 20
+        
+      - type: history-graph
+        entities:
+          - entity: sensor.xbox_weekly_savings
+          - entity: sensor.climate_weekly_savings
+          - entity: sensor.lighting_weekly_savings
+          - entity: sensor.device_weekly_savings
+        hours_to_show: 168
+        
+  - title: Automation Status
+    cards:
+      - type: entities
+        entities:
+          - automation.xbox_smart_shutdown
+          - automation.smart_thermostat_schedule
+          - automation.occupancy_lighting
+          - automation.smart_charger_management
+          - automation.departure_energy_mode
+          
+  - title: Savings Breakdown
+    cards:
+      - type: pie-chart
+        entities:
+          - entity: sensor.xbox_weekly_savings
+          - entity: sensor.climate_weekly_savings
+          - entity: sensor.lighting_weekly_savings
+          - entity: sensor.device_weekly_savings
+EOF"
+    
+    echo -e "${GREEN}✅ Energy dashboard created!${NC}"
+}
+
+# Main execution
+echo -e "${GREEN}🎯 COMPREHENSIVE ENERGY AUTOMATION INSTALLATION${NC}"
+echo "==============================================="
+echo
+
+echo -e "${YELLOW}This will install:${NC}"
+echo -e "${WHITE}  🎮 Entertainment & Gaming Energy Management${NC}"
+echo -e "${WHITE}  🌡️  Climate Control Optimization${NC}"
+echo -e "${WHITE}  💡 Lighting Intelligence${NC}"
+echo -e "${WHITE}  🔌 Device Management Automation${NC}"
+echo -e "${WHITE}  🏠 Whole Home Energy Intelligence${NC}"
+echo -e "${WHITE}  📊 Energy Savings Dashboard${NC}"
+echo
+
+read -p "Install comprehensive energy automation suite? (y/n): " install_confirm
+
+if [[ $install_confirm == "y" ]]; then
+    install_comprehensive_energy_suite
+    create_energy_dashboard
+    
+    echo
+    echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${PURPLE}║${WHITE}                🎉 COMPREHENSIVE ENERGY SUITE INSTALLED! 🎉                 ${PURPLE}║${NC}"
+    echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+    
+    echo -e "${GREEN}⚡ ENERGY AUTOMATION COMPLETE!${NC}"
+    echo "================================"
+    echo
+    echo -e "${CYAN}🎯 Estimated Annual Savings: \$300-500+${NC}"
+    echo -e "${WHITE}  🎮 Xbox Management: ~\$54/year${NC}"
+    echo -e "${WHITE}  🌡️  Climate Optimization: ~\$180/year${NC}"
+    echo -e "${WHITE}  💡 Lighting Intelligence: ~\$90/year${NC}"
+    echo -e "${WHITE}  🔌 Device Management: ~\$75/year${NC}"
+    echo -e "${WHITE}  🏠 Whole Home Intelligence: ~\$120/year${NC}"
+    echo
+    echo -e "${WHITE}📱 Access your dashboard: https://${HOME_DOMAIN}${NC}"
+    echo -e "${WHITE}📊 Energy Dashboard: Configuration → Dashboards → Energy Savings${NC}"
+    echo
+    echo -e "${GREEN}Your home is now an intelligent energy-saving machine! 🏠⚡${NC}"
+else
+    echo -e "${YELLOW}Installation cancelled.${NC}"
+fi
+

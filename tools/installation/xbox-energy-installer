@@ -16,7 +16,7 @@ WHITE='\033[1;37m'
 NC='\033[0m'
 
 # Configuration
-SERVER01_IP="192.168.100.10"
+server01_IP="192.168.100.10"
 HA_CONFIG_PATH="/home/user/homeassistant/config"
 
 echo -e "${PURPLE}🎮⚡ Xbox Smart Auto-Shutdown Installer${NC}"
@@ -24,7 +24,7 @@ echo -e "${CYAN}Installing Xbox idle detection automation...${NC}"
 echo
 
 # Create Xbox automation file
-ssh user@${SERVER01_IP} 'cat > /home/user/homeassistant/config/xbox_energy.yaml << '\''EOF'\''
+ssh user@${server01_IP} 'cat > /home/user/homeassistant/config/xbox_energy.yaml << '\''EOF'\''
 # Xbox Smart Energy Automation
 # Only shuts down Xbox at 10 PM if idle for 1+ hours
 
@@ -113,7 +113,7 @@ EOF'
 echo -e "${GREEN}✅ Xbox automation YAML created${NC}"
 
 # Update configuration.yaml to include Xbox automation
-ssh user@${SERVER01_IP} '
+ssh user@${server01_IP} '
 # Add Xbox automation to configuration.yaml if not already included
 if ! grep -q "xbox_energy.yaml" /home/user/homeassistant/config/configuration.yaml; then
     echo "" >> /home/user/homeassistant/config/configuration.yaml
@@ -129,14 +129,14 @@ echo -e "${GREEN}✅ Home Assistant configuration updated${NC}"
 
 # Restart Home Assistant container
 echo -e "${YELLOW}🔄 Restarting Home Assistant container...${NC}"
-ssh user@${SERVER01_IP} "podman restart homeassistant"
+ssh user@${server01_IP} "podman restart homeassistant"
 
 echo -e "${CYAN}Waiting for startup...${NC}"
 sleep 15
 
 # Check if it's running
 for i in {1..6}; do
-    HTTP_CODE=$(ssh user@${SERVER01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" 2>/dev/null || echo "000")
+    HTTP_CODE=$(ssh user@${server01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" 2>/dev/null || echo "000")
     if [[ "$HTTP_CODE" == "200" ]]; then
         echo -e "${GREEN}✅ Home Assistant started successfully!${NC}"
         break

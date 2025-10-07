@@ -1,0 +1,205 @@
+#!/bin/bash
+
+# 🧙‍♂️ Gandalf's Home Assistant Diagnostic Tool
+# Part of the PAI (Personal AI Infrastructure) System
+
+# Google Material Design Colors
+GOOGLE_BLUE='\033[38;2;66;133;244m'
+GOOGLE_GREEN='\033[38;2;52;168;83m' 
+GOOGLE_RED='\033[38;2;234;67;53m'
+GOOGLE_YELLOW='\033[38;2;251;188;5m'
+MATERIAL_ORANGE='\033[38;2;255;152;0m'
+MATERIAL_PURPLE='\033[38;2;156;39;176m'
+MATERIAL_CYAN='\033[38;2;0;188;212m'
+MATERIAL_GREY_700='\033[38;2;97;97;97m'
+MATERIAL_GREY_300='\033[38;2;224;224;224m'
+SUCCESS_GREEN='\033[38;2;76;175;80m'
+WARNING_AMBER='\033[38;2;255;193;7m'
+ERROR_RED='\033[38;2;244;67;54m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+show_magical_progress() {
+    local current=$1
+    local total=$2
+    local task=$3
+    local width=60
+    local percentage=$((current * 100 / total))
+    local completed=$((current * width / total))
+    
+    # Material Design card-style container
+    local border=$(printf '─%.0s' {1..87})
+    printf "\r${MATERIAL_GREY_700}┌─%s─┐${NC}\n" "$border"
+    printf "${MATERIAL_GREY_700}│${NC} ${GOOGLE_BLUE}🧙‍♂️ Gandalf's Home Assistant Diagnostic${NC} ${MATERIAL_GREY_700}│${NC}\n"  
+    printf "${MATERIAL_GREY_700}├─%s─┤${NC}\n" "$border"
+    printf "${MATERIAL_GREY_700}│${NC} "
+    
+    # Google Material gradient with smooth transitions
+    for ((i=1; i<=completed; i++)); do
+        local segment=$((i * 6 / width))
+        case $segment in
+            0) printf "${GOOGLE_BLUE}█${NC}" ;;
+            1) printf "${MATERIAL_CYAN}█${NC}" ;;
+            2) printf "${GOOGLE_GREEN}█${NC}" ;;
+            3) printf "${GOOGLE_YELLOW}█${NC}" ;;
+            4) printf "${MATERIAL_ORANGE}█${NC}" ;;
+            5) printf "${GOOGLE_RED}█${NC}" ;;
+            *) printf "${MATERIAL_PURPLE}█${NC}" ;;
+        esac
+    done
+    
+    # Subtle background track
+    printf "${MATERIAL_GREY_300}%$((width-completed))s${NC}" | tr ' ' '░'
+    
+    printf " ${GOOGLE_BLUE}${BOLD}%3d%%${NC} ${MATERIAL_GREY_700}│${NC}\n" "$percentage"
+    printf "${MATERIAL_GREY_700}│${NC} ${SUCCESS_GREEN}⚡${NC} ${task}${NC} ${MATERIAL_GREY_700}│${NC}\n"
+    printf "${MATERIAL_GREY_700}└─%s─┘${NC}\n" "$border"
+}
+
+echo -e "\n${GOOGLE_BLUE}🧙‍♂️ Gandalf's Home Assistant Diagnostic Wizard${NC}"
+echo -e "${MATERIAL_GREY_700}═══════════════════════════════════════════════${NC}"
+
+# Configuration
+HA_IP="${1:-192.168.100.50}"
+MY_IP=$(ip route get 8.8.8.8 | grep -oP 'src \K\S+')
+
+echo -e "${SUCCESS_GREEN}📋 Diagnostic Configuration:${NC}"
+echo -e "  ${GOOGLE_BLUE}Target Home Assistant:${NC} ${HA_IP}"
+echo -e "  ${GOOGLE_BLUE}Source (PAI Console):${NC} ${MY_IP}"
+echo -e "  ${GOOGLE_BLUE}Network Interface:${NC} $(ip route get ${HA_IP} | grep -oP 'dev \K\S+')\n"
+
+# Test 1: Network Connectivity
+show_magical_progress 1 7 "Testing basic network connectivity..."
+sleep 1
+echo -e "${GOOGLE_BLUE}🌐 Network Connectivity Test:${NC}"
+if ping -c 2 -W 2 ${HA_IP} &>/dev/null; then
+    echo -e "  ${SUCCESS_GREEN}✅ Ping successful${NC}"
+    PING_TIME=$(ping -c 1 ${HA_IP} 2>/dev/null | grep -oP 'time=\K[0-9.]+')
+    echo -e "  ${GOOGLE_BLUE}⏱️  Latency: ${PING_TIME}ms${NC}"
+else
+    echo -e "  ${ERROR_RED}❌ Ping failed - Device unreachable${NC}"
+    exit 1
+fi
+
+# Test 2: Port Scanning
+show_magical_progress 2 7 "Scanning Home Assistant ports..."
+sleep 1
+echo -e "\n${GOOGLE_BLUE}🔍 Port Scanning Results:${NC}"
+
+COMMON_PORTS=(8123 4357 1337 8080 3000 8000 8081 5000)
+OPEN_PORTS=()
+
+for port in "${COMMON_PORTS[@]}"; do
+    if nc -zv ${HA_IP} ${port} &>/dev/null; then
+        SERVICE=$(nmap -sV -p ${port} ${HA_IP} 2>/dev/null | grep -oP "${port}/tcp.*" || echo "Unknown service")
+        echo -e "  ${SUCCESS_GREEN}✅ Port ${port}:${NC} ${SERVICE}"
+        OPEN_PORTS+=(${port})
+    else
+        echo -e "  ${ERROR_RED}❌ Port ${port}:${NC} Closed/Filtered"
+    fi
+done
+
+# Test 3: Service Detection
+show_magical_progress 3 7 "Detecting running services..."
+sleep 1
+echo -e "\n${GOOGLE_BLUE}🕵️ Service Detection:${NC}"
+
+if [[ ${#OPEN_PORTS[@]} -eq 0 ]]; then
+    echo -e "  ${ERROR_RED}❌ No open ports found - Home Assistant likely not running${NC}"
+else
+    echo -e "  ${SUCCESS_GREEN}✅ Found ${#OPEN_PORTS[@]} open port(s): ${OPEN_PORTS[*]}${NC}"
+    
+    # Test HTTP responses
+    for port in "${OPEN_PORTS[@]}"; do
+        HTTP_RESPONSE=$(curl -s -I --connect-timeout 5 http://${HA_IP}:${port} 2>/dev/null | head -1)
+        if [[ -n "${HTTP_RESPONSE}" ]]; then
+            echo -e "  ${GOOGLE_BLUE}🌐 Port ${port} HTTP:${NC} ${HTTP_RESPONSE}"
+        fi
+    done
+fi
+
+# Test 4: mDNS/Hostname Resolution
+show_magical_progress 4 7 "Testing mDNS hostname resolution..."
+sleep 1
+echo -e "\n${GOOGLE_BLUE}🔗 Hostname Resolution:${NC}"
+
+for hostname in "homeassistant.local" "home-assistant.local" "hass.local"; do
+    if ping -c 1 -W 2 ${hostname} &>/dev/null; then
+        RESOLVED_IP=$(ping -c 1 ${hostname} 2>/dev/null | grep -oP 'PING \S+ \(\K[^)]+')
+        echo -e "  ${SUCCESS_GREEN}✅ ${hostname}:${NC} ${RESOLVED_IP}"
+    else
+        echo -e "  ${ERROR_RED}❌ ${hostname}:${NC} Not resolvable"
+    fi
+done
+
+# Test 5: Alternative Discovery Methods
+show_magical_progress 5 7 "Scanning network for Home Assistant instances..."
+sleep 1
+echo -e "\n${GOOGLE_BLUE}🔍 Network Discovery:${NC}"
+
+echo -e "  ${MATERIAL_GREY_700}Scanning 192.168.100.1-254 for port 8123...${NC}"
+NETWORK_SCAN=$(nmap -p 8123 192.168.100.1-254 2>/dev/null | grep -B2 -A2 "open" | grep -oP '192\.168\.1\.\d+')
+
+if [[ -n "${NETWORK_SCAN}" ]]; then
+    echo -e "  ${SUCCESS_GREEN}✅ Found Home Assistant instances:${NC}"
+    for ip in ${NETWORK_SCAN}; do
+        echo -e "    ${GOOGLE_BLUE}📍 ${ip}:8123${NC}"
+    done
+else
+    echo -e "  ${ERROR_RED}❌ No Home Assistant instances found on network${NC}"
+fi
+
+# Test 6: Configuration Analysis
+show_magical_progress 6 7 "Analyzing configuration issues..."
+sleep 1
+echo -e "\n${GOOGLE_BLUE}⚙️ Configuration Analysis:${NC}"
+
+if nc -zv ${HA_IP} 8123 &>/dev/null; then
+    echo -e "  ${WARNING_AMBER}⚠️  Port 8123 accessible but HTTP connection fails${NC}"
+    echo -e "  ${MATERIAL_GREY_700}Possible causes:${NC}"
+    echo -e "    • Home Assistant bound to localhost only"
+    echo -e "    • Authentication/trusted networks misconfiguration"
+    echo -e "    • Different service running on port 8123"
+elif nc -zv ${HA_IP} 22 &>/dev/null; then
+    echo -e "  ${SUCCESS_GREEN}✅ SSH available for remote diagnosis${NC}"
+    echo -e "  ${GOOGLE_BLUE}💡 Try: ssh user@${HA_IP} 'sudo systemctl status home-assistant*'${NC}"
+else
+    echo -e "  ${ERROR_RED}❌ No SSH access - physical/console access needed${NC}"
+fi
+
+# Test 7: Generate Solutions
+show_magical_progress 7 7 "Generating magical solutions..."
+sleep 1
+echo -e "\n${GOOGLE_BLUE}🧙‍♂️ Gandalf's Recommended Actions:${NC}"
+
+if [[ ${#OPEN_PORTS[@]} -eq 0 ]]; then
+    echo -e "  ${ERROR_RED}🚨 CRITICAL: Home Assistant appears to be DOWN${NC}"
+    echo -e "  ${GOOGLE_YELLOW}📋 Action Plan:${NC}"
+    echo -e "    1. SSH to ${HA_IP} and check service status"
+    echo -e "    2. Restart Home Assistant service"
+    echo -e "    3. Check configuration.yaml for errors"
+    echo -e "    4. Verify container/system startup"
+elif [[ " ${OPEN_PORTS[@]} " =~ " 8123 " ]]; then
+    echo -e "  ${WARNING_AMBER}⚠️  Port 8123 open but connection issues${NC}"
+    echo -e "  ${GOOGLE_YELLOW}📋 Action Plan:${NC}"
+    echo -e "    1. Check Home Assistant trusted_proxies configuration"
+    echo -e "    2. Verify http server_host: 0.0.0.0 setting"
+    echo -e "    3. Test from different source IP"
+else
+    echo -e "  ${SUCCESS_GREEN}✅ Alternative ports found${NC}"
+    echo -e "  ${GOOGLE_YELLOW}📋 Try accessing:${NC}"
+    for port in "${OPEN_PORTS[@]}"; do
+        echo -e "    • http://${HA_IP}:${port}"
+    done
+fi
+
+echo -e "\n${SUCCESS_GREEN}🎯 Quick Test Commands:${NC}"
+echo -e "  ${GOOGLE_BLUE}# Test alternative ports:${NC}"
+echo -e "  curl -I http://${HA_IP}:4357"
+echo -e "  ${GOOGLE_BLUE}# SSH diagnostic:${NC}"
+echo -e "  ssh user@${HA_IP} 'sudo systemctl status home-assistant*'"
+echo -e "  ${GOOGLE_BLUE}# Check logs:${NC}"
+echo -e "  ssh user@${HA_IP} 'sudo journalctl -u home-assistant* -n 50'"
+
+echo -e "\n${MATERIAL_GREY_700}📖 Full troubleshooting guide: docs/HOME-ASSISTANT-TROUBLESHOOTING.md${NC}"
+echo -e "${SUCCESS_GREEN}🧙‍♂️ May your packets find their way home! ⚡${NC}\n"

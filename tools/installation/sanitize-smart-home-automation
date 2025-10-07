@@ -1,0 +1,74 @@
+#!/bin/bash
+
+# Sanitize smart-home-automation Repository
+# Remove personal information and create community-safe version
+
+set -euo pipefail
+
+REPO_NAME="smart-home-automation"
+WORK_DIR="/tmp/sanitize-${REPO_NAME}"
+
+echo "🧹 Sanitizing ${REPO_NAME} repository..."
+
+# Clone private repository
+if [ -d "$WORK_DIR" ]; then
+    rm -rf "$WORK_DIR"
+fi
+
+git clone "git@github.com:example-user/${REPO_NAME}.git" "$WORK_DIR"
+cd "$WORK_DIR"
+
+# Find all text files to sanitize
+find . -type f \( -name "*.sh" -o -name "*.md" -o -name "*.yml" -o -name "*.yaml" -o -name "*.conf" -o -name "*.txt" \) -not -path "./.git/*" | while read file; do
+    echo "  📝 Sanitizing: $file"
+    
+    # Apply sanitization mappings
+    sed -i 's|user\.org|example.com|g' "$file"
+    sed -i 's|dashboard\.user\.org|dashboard.example.com|g' "$file"
+    sed -i 's|console\.user\.org|console.example.com|g' "$file"
+    sed -i 's|home\.user\.org|home.example.com|g' "$file"
+    sed -i 's|media\.user\.org|media.example.com|g' "$file"
+    sed -i 's|dns\.user\.org|dns.example.com|g' "$file"
+    sed -i 's|proxy\.user\.org|proxy.example.com|g' "$file"
+    
+    sed -i 's|192\.168\.1\.34|192.168.100.10|g' "$file"
+    sed -i 's|192\.168\.1\.39|192.168.100.20|g' "$file"
+    sed -i 's|192\.168\.1\.132|192.168.100.30|g' "$file"
+    
+    sed -i 's|/home/user/|/home/user/|g' "$file"
+    sed -i 's|/home/user|/home/user|g' "$file"
+    
+    sed -i 's|server01|server01|g' "$file"
+    
+    sed -i 's|John User|John User|g' "$file"
+    sed -i 's|user@redhat\.com|user@company.com|g' "$file"
+    sed -i 's|example-user|example-user|g' "$file"
+    
+    sed -i 's|Enterprise Company|Enterprise Company|g' "$file"
+    sed -i 's|source\.redhat\.com|internal.company.com|g' "$file"
+    
+    # Remove specific personal references
+    sed -i '/Created.*John User/d' "$file"
+    sed -i 's|Created by Gandalf.*|Created by Infrastructure Automation|g' "$file"
+done
+
+echo "✅ ${REPO_NAME} sanitization complete!"
+echo "📁 Sanitized repository: $WORK_DIR"
+echo "🎯 Ready to create new public repository"
+
+# Create sanitized commit
+git add .
+git commit -m "🧹 Sanitize repository for public sharing
+
+- Replace personal domains with example.com
+- Replace personal IP addresses with RFC 1918 examples  
+- Replace personal paths with generic examples
+- Replace personal server names with generic names
+- Replace work-specific references with generic terms
+
+This version is safe for public sharing and community use."
+
+echo "💡 Next steps:"
+echo "1. Create new public repository: ${REPO_NAME}-public"
+echo "2. Push sanitized version to new repository"
+echo "3. Update README with community-focused content"

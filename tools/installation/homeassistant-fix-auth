@@ -1,0 +1,139 @@
+#!/bin/bash
+
+# 🧙‍♂️ Gandalf's Home Assistant Authentication Fix Script
+# Part of the PAI (Personal AI Infrastructure) System
+
+GOOGLE_BLUE='\033[38;2;66;133;244m'
+GOOGLE_GREEN='\033[38;2;52;168;83m'
+SUCCESS_GREEN='\033[38;2;76;175;80m'
+ERROR_RED='\033[38;2;244;67;54m'
+WARNING_AMBER='\033[38;2;255;193;7m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+HA_IP="${1:-192.168.100.20}"
+DOMAIN="${2:-byrdhome.duckdns.org}"
+
+echo -e "\n${GOOGLE_BLUE}🧙‍♂️ Gandalf's Home Assistant Auth Fixer${NC}"
+echo -e "═════════════════════════════════════════════════════════"
+echo -e "${SUCCESS_GREEN}Target: ${HA_IP} | Domain: ${DOMAIN}${NC}\n"
+
+# Check if we can reach the Home Assistant device
+echo -e "${GOOGLE_BLUE}1. Testing connection to Home Assistant...${NC}"
+if ping -c 2 -W 2 ${HA_IP} &>/dev/null; then
+    echo -e "   ${SUCCESS_GREEN}✅ ${HA_IP} is reachable${NC}"
+else
+    echo -e "   ${ERROR_RED}❌ Cannot reach ${HA_IP}${NC}"
+    exit 1
+fi
+
+# Test if SSH is available
+echo -e "\n${GOOGLE_BLUE}2. Checking SSH access...${NC}"
+if nc -zv ${HA_IP} 22 2>/dev/null; then
+    echo -e "   ${SUCCESS_GREEN}✅ SSH port 22 is open${NC}"
+    SSH_AVAILABLE=true
+else
+    echo -e "   ${WARNING_AMBER}⚠️  SSH port 22 not accessible${NC}"
+    SSH_AVAILABLE=false
+fi
+
+# Generate the configuration snippet
+echo -e "\n${GOOGLE_BLUE}3. Generating configuration...${NC}"
+cat > /tmp/homeassistant_auth_fix.yaml << EOF
+# Home Assistant External URL Configuration
+# Add this to your configuration.yaml
+
+homeassistant:
+  external_url: "https://${DOMAIN}"
+  internal_url: "http://${HA_IP}:8123"
+
+http:
+  external_url: "https://${DOMAIN}"
+  server_host: 0.0.0.0
+  server_port: 8123
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 192.168.100.0/24
+    - 127.0.0.1
+    - ::1
+  cors_allowed_origins:
+    - "https://${DOMAIN}"
+
+EOF
+
+echo -e "   ${SUCCESS_GREEN}✅ Configuration generated: /tmp/homeassistant_auth_fix.yaml${NC}"
+
+# Show the configuration
+echo -e "\n${GOOGLE_BLUE}📄 Configuration to add:${NC}"
+echo -e "${WARNING_AMBER}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+cat /tmp/homeassistant_auth_fix.yaml
+echo -e "${WARNING_AMBER}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+
+# Provide instructions
+echo -e "\n${GOOGLE_BLUE}🛠️  MANUAL STEPS (Copy & Paste These):${NC}"
+
+if [[ "${SSH_AVAILABLE}" == "true" ]]; then
+    echo -e "${SUCCESS_GREEN}Option 1: SSH Method${NC}"
+    echo -e "${GOOGLE_BLUE}# 1. SSH to Home Assistant${NC}"
+    echo -e "ssh user@${HA_IP}"
+    echo -e "# (try: pi, homeassistant, hass, or your username)"
+    echo -e ""
+    echo -e "${GOOGLE_BLUE}# 2. Find configuration file${NC}"
+    echo -e "find /home -name configuration.yaml 2>/dev/null"
+    echo -e "find /config -name configuration.yaml 2>/dev/null"
+    echo -e ""
+    echo -e "${GOOGLE_BLUE}# 3. Edit configuration${NC}"
+    echo -e "sudo nano /path/to/configuration.yaml"
+    echo -e "# Add the configuration shown above"
+    echo -e ""
+    echo -e "${GOOGLE_BLUE}# 4. Restart Home Assistant${NC}"
+    echo -e "sudo systemctl restart home-assistant@homeassistant"
+    echo -e "# OR: ha core restart (if using Home Assistant OS)"
+else
+    echo -e "${WARNING_AMBER}SSH not available - Use web interface method${NC}"
+fi
+
+echo -e "\n${SUCCESS_GREEN}Option 2: Web Interface Method${NC}"
+echo -e "${GOOGLE_BLUE}1. Open Home Assistant web interface${NC}"
+echo -e "   • Go to: http://${HA_IP}:8123 (direct access)"
+echo -e "${GOOGLE_BLUE}2. Navigate to: Settings → Add-ons → File Editor${NC}"
+echo -e "${GOOGLE_BLUE}3. Install File Editor add-on if not present${NC}"
+echo -e "${GOOGLE_BLUE}4. Edit configuration.yaml${NC}"
+echo -e "${GOOGLE_BLUE}5. Add the configuration shown above${NC}"
+echo -e "${GOOGLE_BLUE}6. Save and restart Home Assistant${NC}"
+
+echo -e "\n${SUCCESS_GREEN}Option 3: Home Assistant OS Method${NC}"
+echo -e "${GOOGLE_BLUE}1. Access Home Assistant via: http://${HA_IP}:4357${NC}"
+echo -e "${GOOGLE_BLUE}2. Go to: Settings → System → Hardware → Three dots → Import from USB${NC}"
+echo -e "${GOOGLE_BLUE}3. Or use the built-in configuration editor${NC}"
+
+# Create a verification script
+cat > /tmp/verify_auth_fix.sh << 'EOF'
+#!/bin/bash
+echo "🧙‍♂️ Verifying Home Assistant auth fix..."
+echo "Testing external URL access..."
+curl -s https://byrdhome.duckdns.org | grep -q "Home Assistant" && echo "✅ External URL works" || echo "❌ External URL failed"
+echo "Testing auth callback..."
+curl -s -I "https://byrdhome.duckdns.org/auth/authorize" | head -1
+echo "Testing Lovelace..."
+curl -s -I "https://byrdhome.duckdns.org/lovelace" | head -1
+echo "Done! Try logging in again."
+EOF
+
+chmod +x /tmp/verify_auth_fix.sh
+
+echo -e "\n${GOOGLE_BLUE}🧪 After making changes, run this verification:${NC}"
+echo -e "${SUCCESS_GREEN}bash /tmp/verify_auth_fix.sh${NC}"
+
+echo -e "\n${GOOGLE_BLUE}📱 Alternative Quick Fix:${NC}"
+echo -e "${SUCCESS_GREEN}• Download Home Assistant Companion app${NC}"
+echo -e "${SUCCESS_GREEN}• Server URL: https://${DOMAIN}${NC}"
+echo -e "${SUCCESS_GREEN}• Mobile apps handle auth differently${NC}"
+
+echo -e "\n${WARNING_AMBER}🎯 EXPECTED RESULT:${NC}"
+echo -e "After configuration + restart + browser cache clear:"
+echo -e "• Login at https://${DOMAIN} should work completely"
+echo -e "• No more authentication callback failures"
+echo -e "• Full remote access from any network"
+
+echo -e "\n${SUCCESS_GREEN}🧙‍♂️ Configuration ready! Apply the changes above. ⚡${NC}"

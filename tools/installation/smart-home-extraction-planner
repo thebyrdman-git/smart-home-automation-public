@@ -1,0 +1,255 @@
+#!/bin/bash
+
+# PAI Smart Home Automation Extraction Planner
+# Creates comprehensive plan to extract smart home automation into dedicated repo
+# Part of the Repository Organization Intelligence System
+
+set -euo pipefail
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m'
+
+REPO_ROOT="/home/user/hatter-pai"
+
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}            🏠 SMART HOME AUTOMATION EXTRACTION PLANNER 🏠                   ${PURPLE}║${NC}"
+echo -e "${PURPLE}║${CYAN}            'Transform your Xbox automation into a community resource'         ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+# Smart Home Script Analysis
+echo -e "${YELLOW}🔍 SMART HOME AUTOMATION SCRIPT ANALYSIS${NC}"
+echo "========================================"
+echo
+
+echo -e "${CYAN}📊 Home Assistant Scripts:${NC}"
+find ${REPO_ROOT}/bin -name "*homeassistant*" -type f | while read script; do
+    script_name=$(basename "$script")
+    echo -e "${WHITE}  ✅ ${GREEN}${script_name}${NC}"
+    
+    # Get script description from first comment
+    desc=$(head -10 "$script" | grep -E "^#.*[Hh]ome.*[Aa]ssistant|^#.*[Cc]ontainer|^#.*[Aa]utomation" | head -1 | sed 's/^# *//' || echo "Home Assistant automation tool")
+    echo -e "${WHITE}      📝 ${desc}${NC}"
+done
+echo
+
+echo -e "${CYAN}🎮 Xbox & Gaming Scripts:${NC}"
+find ${REPO_ROOT}/bin -name "*xbox*" -o -name "*gaming*" -o -name "*entertainment*" | while read script; do
+    script_name=$(basename "$script")
+    echo -e "${WHITE}  ✅ ${GREEN}${script_name}${NC}"
+done
+echo
+
+echo -e "${CYAN}⚡ Energy Management Scripts:${NC}"
+find ${REPO_ROOT}/bin -name "*energy*" -o -name "*smart*" | while read script; do
+    script_name=$(basename "$script")
+    echo -e "${WHITE}  ✅ ${GREEN}${script_name}${NC}"
+done
+echo
+
+echo -e "${CYAN}🌐 Infrastructure Support Scripts:${NC}"
+find ${REPO_ROOT}/bin -name "*nginx*" -o -name "*proxy*" -o -name "*routing*" | head -10 | while read script; do
+    script_name=$(basename "$script")
+    echo -e "${WHITE}  ✅ ${GREEN}${script_name}${NC}"
+done
+echo
+
+# Configuration Files Analysis
+echo -e "${YELLOW}📂 SMART HOME CONFIGURATION FILES${NC}"
+echo "=================================="
+echo
+
+echo -e "${CYAN}🏠 Home Assistant Configs:${NC}"
+if [ -f "${REPO_ROOT}/home-assistant/config/configuration.yaml" ]; then
+    echo -e "${WHITE}  ✅ ${GREEN}configuration.yaml${NC} - Main HA config"
+fi
+if [ -d "${REPO_ROOT}/home-assistant/config/automations" ]; then
+    echo -e "${WHITE}  ✅ ${GREEN}automations/${NC} - Automation YAML files"
+    find "${REPO_ROOT}/home-assistant/config/automations" -name "*.yaml" | while read yaml; do
+        yaml_name=$(basename "$yaml")
+        echo -e "${WHITE}      📝 ${yaml_name}${NC}"
+    done
+fi
+
+# Check for any Home Assistant configs in other locations
+echo -e "${WHITE}  🔍 Scanning for other HA configs...${NC}"
+find ${REPO_ROOT} -name "*homeassistant*" -type d | while read dir; do
+    if [ "$dir" != "${REPO_ROOT}/bin" ]; then
+        echo -e "${WHITE}  ✅ ${GREEN}$(basename "$dir")/${NC} - $(dirname "$dir" | sed "s|${REPO_ROOT}/||")"
+    fi
+done
+echo
+
+# New Repository Structure Design
+echo -e "${GREEN}🏗️  NEW REPOSITORY STRUCTURE DESIGN${NC}"
+echo "===================================="
+echo
+
+echo -e "${CYAN}📁 smart-home-automation/${NC}"
+echo -e "${WHITE}├── README.md${NC}                           # Comprehensive project overview"
+echo -e "${WHITE}├── LICENSE${NC}                            # MIT License for community sharing"
+echo -e "${WHITE}├── CONTRIBUTING.md${NC}                    # Community contribution guidelines"  
+echo -e "${WHITE}├── .github/${NC}"
+echo -e "${WHITE}│   ├── workflows/${NC}                      # CI/CD for testing automations"
+echo -e "${WHITE}│   └── ISSUE_TEMPLATE.md${NC}              # Bug reports, feature requests"
+echo -e "${WHITE}├── docs/${NC}"
+echo -e "${WHITE}│   ├── INSTALLATION.md${NC}                # Step-by-step setup guide"
+echo -e "${WHITE}│   ├── MIGRATION-FROM-VM.md${NC}           # VM→Container migration guide"
+echo -e "${WHITE}│   ├── ENERGY-SAVINGS-GUIDE.md${NC}        # Xbox energy automation benefits"
+echo -e "${WHITE}│   └── TROUBLESHOOTING.md${NC}             # Common issues & solutions"
+echo -e "${WHITE}├── home-assistant/${NC}"
+echo -e "${WHITE}│   ├── containerization/${NC}"
+echo -e "${WHITE}│   │   ├── podman-deployment.sh${NC}       # Your successful Podman deployment"
+echo -e "${WHITE}│   │   ├── docker-compose.yml${NC}         # Alternative Docker setup"
+echo -e "${WHITE}│   │   ├── migration-tools/${NC}           # VM→Container migration scripts"
+echo -e "${WHITE}│   │   └── backup-restore/${NC}            # Data migration utilities"
+echo -e "${WHITE}│   ├── configurations/${NC}"
+echo -e "${WHITE}│   │   ├── configuration.yaml${NC}         # Template HA config"
+echo -e "${WHITE}│   │   ├── automations/${NC}               # YAML automation files"
+echo -e "${WHITE}│   │   │   ├── xbox-energy-management.yaml${NC}  # Your Xbox automation!"
+echo -e "${WHITE}│   │   │   ├── energy-monitoring.yaml${NC} # Energy tracking automations"
+echo -e "${WHITE}│   │   │   └── smart-scheduling.yaml${NC}  # Intelligent device scheduling"
+echo -e "${WHITE}│   │   └── templates/${NC}                 # Reusable configuration templates"
+echo -e "${WHITE}│   └── integrations/${NC}"
+echo -e "${WHITE}│       ├── xbox-integration/${NC}          # Xbox-specific setup guides"
+echo -e "${WHITE}│       ├── energy-monitoring/${NC}         # Power consumption tracking"
+echo -e "${WHITE}│       └── gaming-devices/${NC}            # Other gaming device automation"
+echo -e "${WHITE}├── infrastructure/${NC}"
+echo -e "${WHITE}│   ├── nginx-proxy/${NC}"
+echo -e "${WHITE}│   │   ├── home-assistant-proxy.conf${NC}  # Your working nginx config"
+echo -e "${WHITE}│   │   ├── ssl-setup.sh${NC}               # SSL/TLS configuration"
+echo -e "${WHITE}│   │   └── cloudflare-integration.md${NC}  # Cloudflare setup guide"
+echo -e "${WHITE}│   ├── networking/${NC}"
+echo -e "${WHITE}│   │   ├── firewall-setup.sh${NC}          # Port opening automation"
+echo -e "${WHITE}│   │   ├── dns-configuration.md${NC}       # Local DNS setup"
+echo -e "${WHITE}│   │   └── routing-troubleshooting.sh${NC} # Network debugging tools"
+echo -e "${WHITE}│   └── monitoring/${NC}"
+echo -e "${WHITE}│       ├── system-health-check.sh${NC}     # Container health monitoring"
+echo -e "${WHITE}│       ├── energy-usage-tracker.sh${NC}    # Power consumption logging"
+echo -e "${WHITE}│       └── automation-metrics.py${NC}      # Automation effectiveness tracking"
+echo -e "${WHITE}├── tools/${NC}"
+echo -e "${WHITE}│   ├── installation/${NC}"                 # Installation automation scripts"
+echo -e "${WHITE}│   ├── maintenance/${NC}"                  # System maintenance tools"
+echo -e "${WHITE}│   ├── backup/${NC}                        # Backup & restore utilities"
+echo -e "${WHITE}│   └── migration/${NC}                     # Migration assistance tools"
+echo -e "${WHITE}├── examples/${NC}"
+echo -e "${WHITE}│   ├── basic-setup/${NC}                   # Simple starter configurations"
+echo -e "${WHITE}│   ├── advanced-automations/${NC}          # Complex automation examples"
+echo -e "${WHITE}│   └── energy-optimization/${NC}           # Energy-saving configurations"
+echo -e "${WHITE}└── tests/${NC}"
+echo -e "${WHITE}    ├── configuration-validation/${NC}       # YAML validation tests"
+echo -e "${WHITE}    ├── automation-testing/${NC}            # Automation logic tests"
+echo -e "${WHITE}    └── integration-tests/${NC}             # End-to-end testing"
+echo
+
+# Community Value Assessment
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                        🌟 COMMUNITY VALUE ASSESSMENT 🌟                    ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+
+echo -e "${GREEN}💎 UNIQUE VALUE PROPOSITIONS${NC}"
+echo "============================="
+echo
+
+echo -e "${CYAN}🏆 Your Xbox Energy Automation:${NC}"
+echo -e "${WHITE}  ✅ ${GREEN}Smart idle detection${NC} - Only shutdown when truly idle"
+echo -e "${WHITE}  ✅ ${GREEN}Interactive notifications${NC} - Mobile alerts with context"
+echo -e "${WHITE}  ✅ ${GREEN}Energy cost calculations${NC} - Real savings metrics"
+echo -e "${WHITE}  ✅ ${GREEN}Weekend scheduling${NC} - Flexible automation rules"
+echo -e "${WHITE}  📊 ${YELLOW}Potential community impact:${NC} Thousands of Xbox users could save energy!"
+echo
+
+echo -e "${CYAN}🔧 VM→Container Migration Expertise:${NC}"
+echo -e "${WHITE}  ✅ ${GREEN}Real-world migration experience${NC} - Not just theory"
+echo -e "${WHITE}  ✅ ${GREEN}Podman-specific knowledge${NC} - Alternative to Docker"
+echo -e "${WHITE}  ✅ ${GREEN}Troubleshooting guides${NC} - Solutions to common problems"
+echo -e "${WHITE}  ✅ ${GREEN}Zero-downtime strategies${NC} - Keep services running during migration"
+echo -e "${WHITE}  📊 ${YELLOW}Potential community impact:${NC} Help others modernize infrastructure!"
+echo
+
+echo -e "${CYAN}🌐 Infrastructure Integration:${NC}"
+echo -e "${WHITE}  ✅ ${GREEN}nginx reverse proxy${NC} - Production-ready configuration"
+echo -e "${WHITE}  ✅ ${GREEN}Cloudflare integration${NC} - SSL/DNS automation"
+echo -e "${WHITE}  ✅ ${GREEN}Firewall automation${NC} - Security-first approach"
+echo -e "${WHITE}  ✅ ${GREEN}Multi-service routing${NC} - Comprehensive subdomain management"
+echo
+
+# Migration Steps
+echo -e "${YELLOW}📋 STEP-BY-STEP EXTRACTION PLAN${NC}"
+echo "==============================="
+echo
+
+echo -e "${CYAN}Phase 1: Repository Creation & Structure${NC}"
+echo -e "${WHITE}1. 🆕 Create new GitHub repository: ${GREEN}smart-home-automation${NC}"
+echo -e "${WHITE}2. 📁 Set up directory structure (as designed above)"
+echo -e "${WHITE}3. 📝 Create initial README.md with project overview"
+echo -e "${WHITE}4. ⚖️  Add MIT License for community sharing"
+echo -e "${WHITE}5. 🤝 Create CONTRIBUTING.md guidelines"
+echo
+
+echo -e "${CYAN}Phase 2: Script Migration${NC}"
+echo -e "${WHITE}6. 🏠 Extract Home Assistant scripts:${NC}"
+find ${REPO_ROOT}/bin -name "*homeassistant*" -type f | head -5 | while read script; do
+    script_name=$(basename "$script")
+    echo -e "${WHITE}     • ${GREEN}${script_name}${NC} → ${CYAN}tools/installation/${NC}"
+done
+echo -e "${WHITE}     • ${YELLOW}(and others)${NC}"
+echo
+
+echo -e "${WHITE}7. 🎮 Extract gaming/Xbox automation:${NC}"
+echo -e "${WHITE}     • ${GREEN}pai-xbox-energy-installer${NC} → ${CYAN}tools/automation/${NC}"
+echo -e "${WHITE}     • ${GREEN}pai-smart-home-energy-automation${NC} → ${CYAN}tools/automation/${NC}"
+echo
+
+echo -e "${WHITE}8. 🌐 Extract infrastructure support:${NC}"
+echo -e "${WHITE}     • ${GREEN}pai-homeassistant-nginx-proxy-fixer${NC} → ${CYAN}infrastructure/nginx-proxy/${NC}"
+echo -e "${WHITE}     • ${GREEN}pai-home-user-org-*${NC} → ${CYAN}infrastructure/networking/${NC}"
+echo
+
+echo -e "${CYAN}Phase 3: Configuration Migration${NC}"
+echo -e "${WHITE}9. 📄 Extract Home Assistant configurations${NC}"
+echo -e "${WHITE}10. 🎯 Create template configurations for community use${NC}"
+echo -e "${WHITE}11. 🔧 Adapt scripts for general use (remove example.com specifics)${NC}"
+echo
+
+echo -e "${CYAN}Phase 4: Documentation Creation${NC}"
+echo -e "${WHITE}12. 📖 Write comprehensive installation guide${NC}"
+echo -e "${WHITE}13. 🚀 Create VM→Container migration tutorial${NC}"
+echo -e "${WHITE}14. ⚡ Document energy savings methodology${NC}"
+echo -e "${WHITE}15. 🐛 Create troubleshooting guides${NC}"
+echo
+
+echo -e "${CYAN}Phase 5: Community Preparation${NC}"
+echo -e "${WHITE}16. 🧪 Add configuration validation tests${NC}"
+echo -e "${WHITE}17. 🔄 Set up GitHub Actions for CI/CD${NC}"
+echo -e "${WHITE}18. 🏷️  Create initial release (v1.0.0)${NC}"
+echo -e "${WHITE}19. 📢 Share on relevant communities (r/homeassistant, etc.)${NC}"
+echo
+
+# Estimated Timeline
+echo -e "${GREEN}⏰ ESTIMATED TIMELINE${NC}"
+echo "===================="
+echo -e "${WHITE}📅 ${CYAN}Phase 1-2${NC}: 2-3 hours - Repository setup and script extraction"
+echo -e "${WHITE}📅 ${CYAN}Phase 3${NC}: 1-2 hours - Configuration adaptation"  
+echo -e "${WHITE}📅 ${CYAN}Phase 4${NC}: 3-4 hours - Documentation creation"
+echo -e "${WHITE}📅 ${CYAN}Phase 5${NC}: 1-2 hours - Community preparation"
+echo -e "${WHITE}🎯 ${GREEN}Total: 7-11 hours${NC} spread over 2-3 sessions"
+echo
+
+# Next Steps
+echo -e "${PURPLE}🚀 IMMEDIATE NEXT STEPS${NC}"
+echo "======================="
+echo -e "${WHITE}1. 🎯 Create GitHub repository: ${GREEN}smart-home-automation${NC}"
+echo -e "${WHITE}2. 📁 Set up initial directory structure${NC}"
+echo -e "${WHITE}3. 🏠 Extract first Home Assistant script as proof-of-concept${NC}"
+echo -e "${WHITE}4. 📝 Write initial README with Xbox automation highlight${NC}"
+echo
+
+echo -e "${CYAN}Ready to start the extraction? This will be genuinely valuable to the community! 🌟${NC}"

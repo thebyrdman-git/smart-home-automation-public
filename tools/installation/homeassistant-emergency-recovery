@@ -1,0 +1,226 @@
+#!/bin/bash
+
+# 🧙‍♂️ Gandalf's Home Assistant Emergency Recovery
+# Part of the PAI (Personal AI Infrastructure) System
+
+# Google Material Design Colors
+GOOGLE_BLUE='\033[38;2;66;133;244m'
+GOOGLE_GREEN='\033[38;2;52;168;83m'
+GOOGLE_RED='\033[38;2;234;67;53m'
+GOOGLE_YELLOW='\033[38;2;251;188;5m'
+MATERIAL_ORANGE='\033[38;2;255;152;0m'
+MATERIAL_PURPLE='\033[38;2;156;39;176m'
+MATERIAL_CYAN='\033[38;2;0;188;212m'
+MATERIAL_GREY_700='\033[38;2;97;97;97m'
+SUCCESS_GREEN='\033[38;2;76;175;80m'
+WARNING_AMBER='\033[38;2;255;193;7m'
+ERROR_RED='\033[38;2;244;67;54m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+show_emergency_progress() {
+    local current=$1
+    local total=$2
+    local task=$3
+    local width=60
+    local percentage=$((current * 100 / total))
+    local completed=$((current * width / total))
+    
+    # Emergency recovery progress bar (Red theme)
+    local border=$(printf '─%.0s' {1..87})
+    printf "\r${ERROR_RED}┌─%s─┐${NC}\n" "$border"
+    printf "${ERROR_RED}│${NC} ${GOOGLE_RED}🚨 EMERGENCY RECOVERY IN PROGRESS${NC} ${ERROR_RED}│${NC}\n"  
+    printf "${ERROR_RED}├─%s─┤${NC}\n" "$border"
+    printf "${ERROR_RED}│${NC} "
+    
+    # Emergency colors (red to green recovery)
+    for ((i=1; i<=completed; i++)); do
+        local segment=$((i * 4 / width))
+        case $segment in
+            0) printf "${GOOGLE_RED}█${NC}" ;;
+            1) printf "${MATERIAL_ORANGE}█${NC}" ;;
+            2) printf "${GOOGLE_YELLOW}█${NC}" ;;
+            3) printf "${GOOGLE_GREEN}█${NC}" ;;
+            *) printf "${SUCCESS_GREEN}█${NC}" ;;
+        esac
+    done
+    
+    printf "${MATERIAL_GREY_700}%$((width-completed))s${NC}" | tr ' ' '░'
+    printf " ${GOOGLE_RED}${BOLD}%3d%%${NC} ${ERROR_RED}│${NC}\n" "$percentage"
+    printf "${ERROR_RED}│${NC} ${WARNING_AMBER}⚡${NC} ${task}${NC} ${ERROR_RED}│${NC}\n"
+    printf "${ERROR_RED}└─%s─┘${NC}\n" "$border"
+}
+
+HA_IP="${1:-192.168.100.20}"
+
+echo -e "\n${GOOGLE_RED}🚨 GANDALF'S EMERGENCY HOME ASSISTANT RECOVERY${NC}"
+echo -e "${ERROR_RED}═══════════════════════════════════════════════════════════════${NC}"
+echo -e "${WARNING_AMBER}🏥 Home Assistant Critical Recovery Mode${NC}"
+echo -e "${SUCCESS_GREEN}🎯 Target: ${HA_IP} | Don't panic - this is fixable!${NC}\n"
+
+# Step 1: Verify the problem
+show_emergency_progress 1 8 "Diagnosing Home Assistant failure..."
+sleep 1
+
+HA_STATUS=$(curl -s --connect-timeout 5 http://${HA_IP}:8123 2>/dev/null || echo "DOWN")
+SUPERVISOR_STATUS=$(curl -s --connect-timeout 5 http://${HA_IP}:4357 2>/dev/null || echo "DOWN")
+EXTERNAL_STATUS=$(curl -s --connect-timeout 5 https://byrdhome.duckdns.org 2>/dev/null | head -1)
+
+echo -e "${GOOGLE_BLUE}📊 Current Status:${NC}"
+if [[ "$HA_STATUS" == "DOWN" ]]; then
+    echo -e "   ${ERROR_RED}❌ Home Assistant: NOT RESPONDING${NC}"
+else
+    echo -e "   ${SUCCESS_GREEN}✅ Home Assistant: Running${NC}"
+fi
+
+if [[ "$SUPERVISOR_STATUS" == "DOWN" ]]; then
+    echo -e "   ${ERROR_RED}❌ Supervisor: NOT RESPONDING${NC}"
+    echo -e "\n${ERROR_RED}🚨 CRITICAL: Both HA and Supervisor down!${NC}"
+    echo -e "${WARNING_AMBER}This requires physical access to restart the device.${NC}"
+    exit 1
+else
+    echo -e "   ${SUCCESS_GREEN}✅ Supervisor: Accessible${NC}"
+fi
+
+if echo "$EXTERNAL_STATUS" | grep -q "502"; then
+    echo -e "   ${ERROR_RED}❌ External URL: 502 Bad Gateway (Proxy can't reach HA)${NC}"
+elif echo "$EXTERNAL_STATUS" | grep -q "Home Assistant"; then
+    echo -e "   ${SUCCESS_GREEN}✅ External URL: Working${NC}"
+else
+    echo -e "   ${WARNING_AMBER}⚠️  External URL: Unknown status${NC}"
+fi
+
+# Step 2: Create recovery plan
+show_emergency_progress 2 8 "Creating emergency recovery plan..."
+sleep 1
+
+echo -e "\n${GOOGLE_BLUE}🧙‍♂️ GANDALF'S RECOVERY DIAGNOSIS:${NC}"
+echo -e "${ERROR_RED}Problem: Configuration syntax error preventing HA startup${NC}"
+echo -e "${SUCCESS_GREEN}Solution: Start Home Assistant in Safe Mode to fix config${NC}"
+
+# Step 3: Generate recovery instructions
+show_emergency_progress 3 8 "Generating step-by-step recovery instructions..."
+sleep 1
+
+echo -e "\n${GOOGLE_BLUE}🛠️  EMERGENCY RECOVERY STEPS:${NC}"
+echo -e "${ERROR_RED}═══════════════════════════════════════════════════════════════${NC}"
+
+echo -e "\n${SUCCESS_GREEN}STEP 1: Access Supervisor Emergency Interface${NC}"
+echo -e "   ${GOOGLE_BLUE}• Open browser: http://${HA_IP}:4357${NC}"
+echo -e "   ${GOOGLE_BLUE}• This should work since Supervisor is still running${NC}"
+
+echo -e "\n${SUCCESS_GREEN}STEP 2: Check Home Assistant Status${NC}"
+echo -e "   ${GOOGLE_BLUE}• Go to: Supervisor → System → Core${NC}"
+echo -e "   ${GOOGLE_BLUE}• Look for error messages or 'Unhealthy' status${NC}"
+echo -e "   ${GOOGLE_BLUE}• Check logs for configuration errors${NC}"
+
+echo -e "\n${SUCCESS_GREEN}STEP 3: Start Home Assistant in Safe Mode${NC}"
+echo -e "   ${GOOGLE_BLUE}• In Core section: Click 'SAFE MODE'${NC}"
+echo -e "   ${GOOGLE_BLUE}• Or click 'RESTART' and then 'SAFE MODE'${NC}"
+echo -e "   ${GOOGLE_BLUE}• Safe Mode disables custom configuration${NC}"
+
+# Step 4: Create corrected configuration
+show_emergency_progress 4 8 "Generating corrected configuration..."
+sleep 1
+
+echo -e "\n${SUCCESS_GREEN}STEP 4: Fix Configuration (Most Likely Issue)${NC}"
+echo -e "${WARNING_AMBER}The problem is probably YAML indentation or syntax.${NC}"
+
+# Create a bulletproof configuration
+cat > /tmp/homeassistant_corrected_config.yaml << 'EOF'
+# 🧙‍♂️ CORRECTED HOME ASSISTANT EXTERNAL URL CONFIGURATION
+# This version uses exact spacing and validated syntax
+
+homeassistant:
+  external_url: "https://byrdhome.duckdns.org"
+  internal_url: "http://192.168.100.20:8123"
+
+http:
+  external_url: "https://byrdhome.duckdns.org"
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 192.168.100.0/24
+    - 127.0.0.1
+    - ::1
+  cors_allowed_origins:
+    - "https://byrdhome.duckdns.org"
+EOF
+
+echo -e "   ${GOOGLE_BLUE}• Once in Safe Mode: Go to File Editor${NC}"
+echo -e "   ${GOOGLE_BLUE}• Open: configuration.yaml${NC}"
+echo -e "   ${GOOGLE_BLUE}• Replace your configuration with the corrected version${NC}"
+echo -e "   ${SUCCESS_GREEN}• Corrected config saved: /tmp/homeassistant_corrected_config.yaml${NC}"
+
+# Step 5: Show corrected configuration
+show_emergency_progress 5 8 "Displaying corrected configuration..."
+sleep 1
+
+echo -e "\n${GOOGLE_BLUE}📄 CORRECTED CONFIGURATION (copy exactly):${NC}"
+echo -e "${WARNING_AMBER}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+cat /tmp/homeassistant_corrected_config.yaml
+echo -e "${WARNING_AMBER}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+
+# Step 6: Alternative recovery method
+show_emergency_progress 6 8 "Preparing alternative recovery method..."
+sleep 1
+
+echo -e "\n${SUCCESS_GREEN}ALTERNATIVE: Minimal Configuration Fix${NC}"
+echo -e "${GOOGLE_BLUE}If you can't get to File Editor, try this:${NC}"
+
+cat > /tmp/homeassistant_minimal_fix.yaml << 'EOF'
+# MINIMAL CONFIGURATION - Just remove the problematic parts
+# Replace your configuration with just this to get HA running:
+
+homeassistant:
+  external_url: "https://byrdhome.duckdns.org"
+
+# Remove the http: section temporarily to isolate the problem
+EOF
+
+echo -e "   ${GOOGLE_BLUE}• Use minimal config first to get HA running${NC}"
+echo -e "   ${GOOGLE_BLUE}• Then add back the http: section piece by piece${NC}"
+echo -e "   ${SUCCESS_GREEN}• Minimal config saved: /tmp/homeassistant_minimal_fix.yaml${NC}"
+
+# Step 7: Testing instructions
+show_emergency_progress 7 8 "Preparing verification steps..."
+sleep 1
+
+echo -e "\n${SUCCESS_GREEN}STEP 5: Test the Fix${NC}"
+echo -e "   ${GOOGLE_BLUE}• After config fix: Click 'CHECK CONFIG'${NC}"
+echo -e "   ${GOOGLE_BLUE}• If no errors: Click 'RESTART'${NC}"
+echo -e "   ${GOOGLE_BLUE}• Wait 2-3 minutes for restart${NC}"
+echo -e "   ${GOOGLE_BLUE}• Test: curl http://${HA_IP}:8123${NC}"
+echo -e "   ${GOOGLE_BLUE}• Test: https://byrdhome.duckdns.org${NC}"
+
+# Step 8: Final instructions
+show_emergency_progress 8 8 "Finalizing emergency recovery protocol..."
+sleep 1
+
+echo -e "\n${SUCCESS_GREEN}STEP 6: Verify Recovery${NC}"
+echo -e "   ${GOOGLE_BLUE}• Run: pai-verify-external-url${NC}"
+echo -e "   ${GOOGLE_BLUE}• Test login at: https://byrdhome.duckdns.org${NC}"
+echo -e "   ${GOOGLE_BLUE}• Check that auth callbacks work${NC}"
+
+echo -e "\n${GOOGLE_BLUE}🚨 IF RECOVERY FAILS:${NC}"
+echo -e "${WARNING_AMBER}Last Resort Options:${NC}"
+echo -e "   ${ERROR_RED}• Remove ALL new configuration${NC}"
+echo -e "   ${ERROR_RED}• Restore from backup (if available)${NC}"
+echo -e "   ${ERROR_RED}• Reset to default configuration${NC}"
+
+echo -e "\n${SUCCESS_GREEN}📱 IMMEDIATE ACCESS:${NC}"
+echo -e "${GOOGLE_BLUE}While fixing, you can use:${NC}"
+echo -e "   ${GOOGLE_BLUE}• Home Assistant mobile app${NC}"
+echo -e "   ${GOOGLE_BLUE}• Direct internal IP: http://${HA_IP}:8123 (when working)${NC}"
+
+echo -e "\n${SUCCESS_GREEN}🧙‍♂️ EMERGENCY RECOVERY READY!${NC}"
+echo -e "${WARNING_AMBER}Start with accessing Supervisor: http://${HA_IP}:4357${NC}"
+echo -e "${SUCCESS_GREEN}Follow the steps above and Home Assistant will be restored! ⚡${NC}"
+
+# Try to open supervisor
+if command -v xdg-open &> /dev/null; then
+    echo -e "\n${WARNING_AMBER}🌐 Opening Supervisor for emergency recovery...${NC}"
+    xdg-open "http://${HA_IP}:4357" 2>/dev/null &
+elif command -v open &> /dev/null; then
+    echo -e "\n${WARNING_AMBER}🌐 Opening Supervisor for emergency recovery...${NC}"
+    open "http://${HA_IP}:4357" 2>/dev/null &
+fi

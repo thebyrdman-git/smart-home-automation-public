@@ -15,7 +15,7 @@ PURPLE='\033[0;35m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
-SERVER01_IP="192.168.100.10"
+server01_IP="192.168.100.10"
 CONTAINER_PORT="18123"
 VM_IP="192.168.100.20"
 VM_PORT="8123"
@@ -58,14 +58,14 @@ show_current_status() {
     fi
     
     echo "🐳 CONTAINER ACCESS (direct):"
-    if curl -s --connect-timeout 5 "http://${SERVER01_IP}:${CONTAINER_PORT}" | head -c 50 | grep -q "Home Assistant" 2>/dev/null; then
+    if curl -s --connect-timeout 5 "http://${server01_IP}:${CONTAINER_PORT}" | head -c 50 | grep -q "Home Assistant" 2>/dev/null; then
         print_success "Container responding on port ${CONTAINER_PORT}"
     else
         print_error "Container not responding"
     fi
     
     echo "🔄 PROXY STATUS:"
-    PROXY_TARGET=$(ssh user@${SERVER01_IP} "sudo cat /etc/nginx/conf.d/home.example.com.conf | grep proxy_pass | awk '{print \$2}' | tr -d ';'")
+    PROXY_TARGET=$(ssh user@${server01_IP} "sudo cat /etc/nginx/conf.d/home.example.com.conf | grep proxy_pass | awk '{print \$2}' | tr -d ';'")
     echo "   Current target: ${PROXY_TARGET}"
     
     echo
@@ -74,7 +74,7 @@ show_current_status() {
 create_optimized_nginx_config() {
     print_section "🔧 CREATING OPTIMIZED NGINX CONFIGURATION"
     
-    ssh user@${SERVER01_IP} "
+    ssh user@${server01_IP} "
         # Backup current config
         sudo cp /etc/nginx/conf.d/home.example.com.conf /etc/nginx/conf.d/home.example.com.conf.backup-\$(date +%Y%m%d-%H%M%S)
         
@@ -145,7 +145,7 @@ EOF
 update_homeassistant_config() {
     print_section "🏠 UPDATING HOME ASSISTANT CONFIGURATION"
     
-    ssh user@${SERVER01_IP} "
+    ssh user@${server01_IP} "
         # Create optimized Home Assistant configuration for proxy
         cat > /home/user/homeassistant/config/http_proxy.yaml << 'EOF'
 # HTTP Proxy Configuration for nginx reverse proxy
@@ -182,17 +182,17 @@ test_and_deploy() {
     print_section "🧪 TESTING AND DEPLOYING CONFIGURATION"
     
     print_info "Testing nginx configuration..."
-    ssh user@${SERVER01_IP} "sudo nginx -t"
+    ssh user@${server01_IP} "sudo nginx -t"
     
     if [ $? -eq 0 ]; then
         print_success "Nginx configuration valid"
         
         print_info "Reloading nginx..."
-        ssh user@${SERVER01_IP} "sudo systemctl reload nginx"
+        ssh user@${server01_IP} "sudo systemctl reload nginx"
         print_success "Nginx reloaded"
         
         print_info "Restarting Home Assistant container..."
-        ssh user@${SERVER01_IP} "
+        ssh user@${server01_IP} "
             podman stop homeassistant
             sleep 3
             podman start homeassistant
@@ -212,7 +212,7 @@ test_proxy_functionality() {
     print_section "🔍 TESTING PROXY FUNCTIONALITY"
     
     print_info "Testing direct container access..."
-    if curl -s --connect-timeout 10 "http://${SERVER01_IP}:${CONTAINER_PORT}" | head -c 50 | grep -q "Home Assistant" 2>/dev/null; then
+    if curl -s --connect-timeout 10 "http://${server01_IP}:${CONTAINER_PORT}" | head -c 50 | grep -q "Home Assistant" 2>/dev/null; then
         print_success "Container responding directly"
     else
         print_error "Container not responding directly"
@@ -224,7 +224,7 @@ test_proxy_functionality() {
         print_success "HTTP proxy working"
     else
         print_warning "HTTP proxy not working - checking logs..."
-        ssh user@${SERVER01_IP} "sudo tail -3 /var/log/nginx/home-user-org.error.log 2>/dev/null || echo 'No error logs'"
+        ssh user@${server01_IP} "sudo tail -3 /var/log/nginx/home-user-org.error.log 2>/dev/null || echo 'No error logs'"
     fi
     
     print_info "Testing nginx proxy (HTTPS)..."
@@ -241,7 +241,7 @@ rollback_to_vm() {
     print_section "🔄 ROLLING BACK TO VM"
     
     print_warning "Rolling back nginx to VM configuration..."
-    ssh user@${SERVER01_IP} "
+    ssh user@${server01_IP} "
         sudo sed -i 's|proxy_pass http://127.0.0.1:${CONTAINER_PORT}|proxy_pass http://${VM_IP}:${VM_PORT}|g' /etc/nginx/conf.d/home.example.com.conf
         sudo nginx -t && sudo systemctl reload nginx
     "
@@ -258,7 +258,7 @@ show_next_steps() {
     print_section "📋 NEXT STEPS"
     
     echo "CONTAINER ACCESS (for testing):"
-    echo "• Direct URL: http://${SERVER01_IP}:${CONTAINER_PORT}"
+    echo "• Direct URL: http://${server01_IP}:${CONTAINER_PORT}"
     echo "• Test all Home Assistant features"
     echo "• Configure integrations and automations"
     echo

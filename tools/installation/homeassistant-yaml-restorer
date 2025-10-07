@@ -17,7 +17,7 @@ WHITE='\033[1;37m'
 NC='\033[0m' # No Color
 
 # Configuration
-SERVER01_IP="192.168.100.10"
+server01_IP="192.168.100.10"
 HA_CONFIG_PATH="/home/user/homeassistant/config"
 
 # Gandalf's configuration restoration banner
@@ -211,7 +211,7 @@ echo "=================="
 BACKUP_DIR="/tmp/ha-container-backup-$(date +%Y%m%d_%H%M%S)"
 echo -e "${CYAN}Creating backup of current container config...${NC}"
 
-ssh user@${SERVER01_IP} "
+ssh user@${server01_IP} "
     mkdir -p $BACKUP_DIR
     cp -r $HA_CONFIG_PATH/* $BACKUP_DIR/ 2>/dev/null || true
     echo 'Current config backed up to: $BACKUP_DIR'
@@ -226,12 +226,12 @@ echo "==========================="
 
 # First, copy configuration.yaml
 echo -e "${CYAN}Copying configuration.yaml...${NC}"
-ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/configuration.yaml" < "$SOURCE_PATH/configuration.yaml"
+ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/configuration.yaml" < "$SOURCE_PATH/configuration.yaml"
 
 # Copy other YAML files
 for file in "${FOUND_FILES[@]}"; do
     echo -e "${CYAN}Copying $file...${NC}"
-    ssh user@${SERVER01_IP} "cat > $HA_CONFIG_PATH/$file" < "$SOURCE_PATH/$file"
+    ssh user@${server01_IP} "cat > $HA_CONFIG_PATH/$file" < "$SOURCE_PATH/$file"
 done
 
 # Copy additional directories if they exist
@@ -239,7 +239,7 @@ ADDITIONAL_DIRS=("packages" "themes" "www" "blueprints" "custom_components")
 for dir in "${ADDITIONAL_DIRS[@]}"; do
     if [[ -d "$SOURCE_PATH/$dir" ]]; then
         echo -e "${CYAN}Copying directory: $dir${NC}"
-        scp -r "$SOURCE_PATH/$dir" user@${SERVER01_IP}:$HA_CONFIG_PATH/
+        scp -r "$SOURCE_PATH/$dir" user@${server01_IP}:$HA_CONFIG_PATH/
     fi
 done
 
@@ -253,7 +253,7 @@ echo "======================================"
 echo -e "${CYAN}Ensuring container-compatible configuration...${NC}"
 
 # Update HTTP configuration to trust nginx proxy
-ssh user@${SERVER01_IP} "
+ssh user@${server01_IP} "
 # Check if http section exists
 if ! grep -q '^http:' $HA_CONFIG_PATH/configuration.yaml; then
     # Add HTTP section if it doesn't exist
@@ -288,7 +288,7 @@ echo -e "${YELLOW}🔄 RESTARTING CONTAINER${NC}"
 echo "======================="
 
 echo -e "${CYAN}Restarting Home Assistant container to apply configuration...${NC}"
-ssh user@${SERVER01_IP} "podman restart homeassistant"
+ssh user@${server01_IP} "podman restart homeassistant"
 
 echo -e "${CYAN}Waiting for Home Assistant to start...${NC}"
 sleep 15
@@ -297,7 +297,7 @@ sleep 15
 for i in {1..6}; do
     echo -e "${WHITE}   Checking startup... ($i/6)${NC}"
     
-    HTTP_CODE=$(ssh user@${SERVER01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
+    HTTP_CODE=$(ssh user@${server01_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
     if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "302" ]]; then
         echo -e "${GREEN}✅ Home Assistant is responding!${NC}"
         break
