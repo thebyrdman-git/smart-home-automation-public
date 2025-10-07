@@ -1,0 +1,260 @@
+#!/bin/bash
+
+# 🔌🔍 PAI HOME ASSISTANT HARDWARE AUDIT
+# 
+# Comprehensive hardware dependency assessment for Home Assistant containerization
+
+set -euo pipefail
+
+# Color definitions
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+BOLD='\033[1m'
+NC='\033[0m' # No Color
+
+echo -e "${PURPLE}${BOLD}"
+echo "╔════════════════════════════════════════════════════════════════════════════════════════╗"
+echo "║                    🔌🔍 HOME ASSISTANT HARDWARE AUDIT                                  ║"
+echo "║                                                                                        ║"
+echo "║            Comprehensive Hardware Dependency Assessment for Containerization           ║"
+echo "╚════════════════════════════════════════════════════════════════════════════════════════╝"
+echo -e "${NC}"
+
+echo -e "${CYAN}${BOLD}🔍 PHASE 1: USB DEVICE DISCOVERY${NC}"
+echo ""
+
+echo -e "${WHITE}📱 USB Devices Connected:${NC}"
+if command -v lsusb &> /dev/null; then
+    USB_OUTPUT=$(lsusb 2>/dev/null || echo "No USB devices found")
+    echo "$USB_OUTPUT"
+    
+    # Look for common Home Assistant USB devices
+    echo ""
+    echo -e "${YELLOW}🎯 Home Assistant Relevant USB Devices:${NC}"
+    
+    # Zigbee coordinators
+    if echo "$USB_OUTPUT" | grep -i "zigbee\|cc2531\|cc2538\|cc1352\|conbee\|dresden" > /dev/null; then
+        echo -e "${GREEN}✅ Zigbee Coordinator Found!${NC}"
+        echo "$USB_OUTPUT" | grep -i "zigbee\|cc2531\|cc2538\|cc1352\|conbee\|dresden"
+    fi
+    
+    # Z-Wave controllers
+    if echo "$USB_OUTPUT" | grep -i "z-wave\|aeotec\|sigma designs" > /dev/null; then
+        echo -e "${GREEN}✅ Z-Wave Controller Found!${NC}"
+        echo "$USB_OUTPUT" | grep -i "z-wave\|aeotec\|sigma designs"
+    fi
+    
+    # Bluetooth adapters
+    if echo "$USB_OUTPUT" | grep -i "bluetooth\|cambridge silicon radio" > /dev/null; then
+        echo -e "${BLUE}📡 Bluetooth Adapter Found${NC}"
+        echo "$USB_OUTPUT" | grep -i "bluetooth\|cambridge silicon radio"
+    fi
+    
+    # RTL-SDR dongles
+    if echo "$USB_OUTPUT" | grep -i "realtek\|rtl28\|rtl-sdr" > /dev/null; then
+        echo -e "${PURPLE}📻 RTL-SDR Device Found${NC}"
+        echo "$USB_OUTPUT" | grep -i "realtek\|rtl28\|rtl-sdr"
+    fi
+    
+else
+    echo -e "${RED}❌ lsusb command not available${NC}"
+fi
+
+echo ""
+echo -e "${CYAN}${BOLD}🔗 PHASE 2: SERIAL DEVICE DISCOVERY${NC}"
+echo ""
+
+echo -e "${WHITE}🔌 Serial Devices:${NC}"
+if [ -d "/dev" ]; then
+    SERIAL_DEVICES=$(ls /dev/tty* 2>/dev/null | grep -E "(USB|ACM|AMA)" || echo "No USB/ACM serial devices found")
+    echo "$SERIAL_DEVICES"
+    
+    echo ""
+    echo -e "${YELLOW}🎯 Potential Home Assistant Serial Devices:${NC}"
+    if ls /dev/ttyUSB* &>/dev/null; then
+        echo -e "${GREEN}✅ USB Serial Devices:${NC}"
+        ls -la /dev/ttyUSB* 2>/dev/null
+    fi
+    
+    if ls /dev/ttyACM* &>/dev/null; then
+        echo -e "${BLUE}📡 ACM Serial Devices:${NC}"
+        ls -la /dev/ttyACM* 2>/dev/null
+    fi
+    
+    if ls /dev/ttyAMA* &>/dev/null; then
+        echo -e "${PURPLE}🔧 AMA Serial Devices (GPIO UART):${NC}"
+        ls -la /dev/ttyAMA* 2>/dev/null
+    fi
+fi
+
+echo ""
+echo -e "${CYAN}${BOLD}🌐 PHASE 3: NETWORK INTERFACE DISCOVERY${NC}"
+echo ""
+
+echo -e "${WHITE}🔗 Network Interfaces:${NC}"
+if command -v ip &> /dev/null; then
+    ip link show
+    
+    echo ""
+    echo -e "${YELLOW}📡 Network Discovery Requirements:${NC}"
+    echo -e "${BLUE}• mDNS/Avahi: Required for device discovery${NC}"
+    echo -e "${BLUE}• SSDP/UPnP: Required for media players, routers${NC}"
+    echo -e "${BLUE}• Broadcast: Required for Wake-on-LAN, DHCP discovery${NC}"
+    
+elif command -v ifconfig &> /dev/null; then
+    ifconfig
+else
+    echo -e "${RED}❌ Network interface commands not available${NC}"
+fi
+
+echo ""
+echo -e "${CYAN}${BOLD}🐳 PHASE 4: DOCKER CONTAINERIZATION REQUIREMENTS${NC}"
+echo ""
+
+echo -e "${WHITE}📋 Container Requirements Assessment:${NC}"
+echo ""
+
+# Check if we found any critical devices
+HAS_USB_DEVICES=false
+HAS_SERIAL_DEVICES=false
+HAS_BLUETOOTH=false
+
+if command -v lsusb &> /dev/null && [[ $(lsusb | wc -l) -gt 0 ]]; then
+    HAS_USB_DEVICES=true
+fi
+
+if ls /dev/ttyUSB* &>/dev/null || ls /dev/ttyACM* &>/dev/null; then
+    HAS_SERIAL_DEVICES=true
+fi
+
+if command -v lsusb &> /dev/null && lsusb | grep -i bluetooth > /dev/null; then
+    HAS_BLUETOOTH=true
+fi
+
+echo -e "${YELLOW}🐳 Docker Container Configuration Needed:${NC}"
+echo ""
+
+if [ "$HAS_USB_DEVICES" = true ]; then
+    echo -e "${GREEN}✅ USB Device Mapping Required:${NC}"
+    echo "   - Docker run: --privileged or specific --device mappings"
+    echo "   - Compose: privileged: true or device mappings"
+fi
+
+if [ "$HAS_SERIAL_DEVICES" = true ]; then
+    echo -e "${BLUE}📡 Serial Device Mapping Required:${NC}"
+    echo "   - Docker run: --device=/dev/ttyUSB0:/dev/ttyUSB0"
+    echo "   - Compose: devices section with serial ports"
+fi
+
+if [ "$HAS_BLUETOOTH" = true ]; then
+    echo -e "${PURPLE}📱 Bluetooth Access Required:${NC}"
+    echo "   - Docker run: --privileged --net=host"
+    echo "   - Compose: privileged: true, network_mode: host"
+fi
+
+echo ""
+echo -e "${CYAN}Network Requirements:${NC}"
+echo "   - Docker run: --net=host (for mDNS/SSDP discovery)"
+echo "   - Compose: network_mode: host"
+echo "   - Alternative: Custom bridge with mDNS relay"
+
+echo ""
+echo -e "${CYAN}${BOLD}📊 PHASE 5: CONTAINERIZATION COMPATIBILITY ASSESSMENT${NC}"
+echo ""
+
+# Compatibility assessment
+COMPATIBILITY_SCORE=100
+COMPLEXITY_LEVEL="LOW"
+
+if [ "$HAS_USB_DEVICES" = true ]; then
+    COMPATIBILITY_SCORE=$((COMPATIBILITY_SCORE - 10))
+    COMPLEXITY_LEVEL="MEDIUM"
+fi
+
+if [ "$HAS_SERIAL_DEVICES" = true ]; then
+    COMPATIBILITY_SCORE=$((COMPATIBILITY_SCORE - 15))
+    COMPLEXITY_LEVEL="MEDIUM"
+fi
+
+if [ "$HAS_BLUETOOTH" = true ]; then
+    COMPATIBILITY_SCORE=$((COMPATIBILITY_SCORE - 20))
+    COMPLEXITY_LEVEL="HIGH"
+fi
+
+echo -e "${WHITE}🎯 Containerization Assessment:${NC}"
+echo ""
+echo -e "${GREEN}Compatibility Score: ${COMPATIBILITY_SCORE}%${NC}"
+echo -e "${BLUE}Complexity Level: ${COMPLEXITY_LEVEL}${NC}"
+echo ""
+
+if [ $COMPATIBILITY_SCORE -ge 80 ]; then
+    echo -e "${GREEN}${BOLD}✅ EXCELLENT: High containerization compatibility!${NC}"
+    echo "   Containerization should be straightforward with minimal special configuration."
+elif [ $COMPATIBILITY_SCORE -ge 60 ]; then
+    echo -e "${YELLOW}${BOLD}⚠️  GOOD: Moderate containerization complexity${NC}"
+    echo "   Device mapping and privileged mode may be required."
+else
+    echo -e "${RED}${BOLD}🚨 COMPLEX: Advanced containerization setup needed${NC}"
+    echo "   Extensive device mapping, privileged mode, and host networking required."
+fi
+
+echo ""
+echo -e "${CYAN}${BOLD}🚀 RECOMMENDED DOCKER CONFIGURATION${NC}"
+echo ""
+
+# Generate Docker configuration recommendations
+echo -e "${WHITE}📋 Docker Compose Configuration Template:${NC}"
+echo ""
+cat << 'EOF'
+version: '3.8'
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    devices:
+      # Add discovered USB/serial devices here:
+EOF
+
+if [ "$HAS_SERIAL_DEVICES" = true ]; then
+    echo "      # Serial devices found - add mappings like:"
+    if ls /dev/ttyUSB* &>/dev/null; then
+        for device in /dev/ttyUSB*; do
+            echo "      # - $device:$device"
+        done
+    fi
+    if ls /dev/ttyACM* &>/dev/null; then
+        for device in /dev/ttyACM*; do
+            echo "      # - $device:$device"
+        done
+    fi
+fi
+
+echo "    environment:"
+echo "      - TZ=America/New_York"
+echo ""
+
+echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════════════════════════════════════════════════"
+echo "🔌 HOME ASSISTANT HARDWARE AUDIT COMPLETE!"
+echo ""
+echo "🎯 COMPATIBILITY: ${COMPATIBILITY_SCORE}% (${COMPLEXITY_LEVEL} complexity)"
+if [ "$HAS_USB_DEVICES" = true ] || [ "$HAS_SERIAL_DEVICES" = true ]; then
+    echo "⚠️  HARDWARE DEPENDENCIES: Device mapping required for USB/serial devices"
+else
+    echo "✅ NO CRITICAL HARDWARE DEPENDENCIES: Clean containerization possible!"
+fi
+echo "🐳 DOCKER CONFIG: Template generated above"
+echo ""
+echo "Ready to proceed with Home Assistant containerization deployment?"
+echo "═══════════════════════════════════════════════════════════════════════════════════════════${NC}"

@@ -1,0 +1,348 @@
+#!/bin/bash
+
+# PAI Home Assistant YAML Configuration Restorer
+# Restores existing Home Assistant YAML files to fresh container
+# Part of the Home Assistant Containerization Project
+
+set -euo pipefail
+
+# Colors for dramatic effect
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m' # No Color
+
+# Configuration
+MIRACLEMAX_IP="192.168.1.34"
+HA_CONFIG_PATH="/home/jbyrd/homeassistant/config"
+
+# Gandalf's configuration restoration banner
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                🧙‍♂️ GANDALF'S HOME ASSISTANT YAML RESTORER                    ${PURPLE}║${NC}"
+echo -e "${PURPLE}║${CYAN}                'Bringing back the magic of your automations!'                ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${YELLOW}🎯 YAML RESTORATION OPTIONS${NC}"
+echo "============================="
+echo
+
+echo -e "${CYAN}📂 Where are your Home Assistant YAML files located?${NC}"
+echo
+echo -e "${WHITE}1. 📁 Local Directory${NC}"
+echo "   • Files stored in a local directory"
+echo "   • Path: /path/to/your/homeassistant/configs/"
+echo
+echo -e "${WHITE}2. 🌐 Git Repository${NC}"
+echo "   • Configurations stored in a git repository"
+echo "   • URL: https://github.com/username/homeassistant-config"
+echo
+echo -e "${WHITE}3. 💾 Backup File${NC}"
+echo "   • Home Assistant backup (.tar) file"
+echo "   • File: ~/Downloads/backup.tar"
+echo
+echo -e "${WHITE}4. 📱 Remote Server/VM${NC}"
+echo "   • Files on another server or VM"
+echo "   • SSH: user@192.168.1.x:/config/"
+echo
+echo -e "${WHITE}5. ☁️  Cloud Storage${NC}"
+echo "   • Files stored in cloud (Dropbox, Google Drive, etc.)"
+echo
+
+read -p "$(echo -e ${CYAN}"Select option (1-5): "${NC})" OPTION
+
+case $OPTION in
+    1)
+        echo -e "${YELLOW}📁 LOCAL DIRECTORY RESTORE${NC}"
+        echo "==========================="
+        echo
+        read -p "$(echo -e ${CYAN}"Enter full path to your Home Assistant config directory: "${NC})" LOCAL_PATH
+        
+        if [[ ! -d "$LOCAL_PATH" ]]; then
+            echo -e "${RED}❌ Directory not found: $LOCAL_PATH${NC}"
+            exit 1
+        fi
+        
+        if [[ ! -f "$LOCAL_PATH/configuration.yaml" ]]; then
+            echo -e "${RED}❌ configuration.yaml not found in $LOCAL_PATH${NC}"
+            exit 1
+        fi
+        
+        SOURCE_PATH="$LOCAL_PATH"
+        METHOD="local"
+        ;;
+    
+    2)
+        echo -e "${YELLOW}🌐 GIT REPOSITORY RESTORE${NC}"
+        echo "=========================="
+        echo
+        read -p "$(echo -e ${CYAN}"Enter git repository URL: "${NC})" GIT_URL
+        
+        TEMP_DIR="/tmp/ha-config-$(date +%s)"
+        echo -e "${CYAN}Cloning repository...${NC}"
+        
+        if git clone "$GIT_URL" "$TEMP_DIR"; then
+            echo -e "${GREEN}✅ Repository cloned successfully${NC}"
+            SOURCE_PATH="$TEMP_DIR"
+            METHOD="git"
+        else
+            echo -e "${RED}❌ Failed to clone repository${NC}"
+            exit 1
+        fi
+        ;;
+    
+    3)
+        echo -e "${YELLOW}💾 BACKUP FILE RESTORE${NC}"
+        echo "======================="
+        echo
+        read -p "$(echo -e ${CYAN}"Enter path to backup file (.tar): "${NC})" BACKUP_FILE
+        
+        if [[ ! -f "$BACKUP_FILE" ]]; then
+            echo -e "${RED}❌ Backup file not found: $BACKUP_FILE${NC}"
+            exit 1
+        fi
+        
+        TEMP_DIR="/tmp/ha-backup-$(date +%s)"
+        mkdir -p "$TEMP_DIR"
+        
+        echo -e "${CYAN}Extracting backup file...${NC}"
+        if tar -xf "$BACKUP_FILE" -C "$TEMP_DIR"; then
+            echo -e "${GREEN}✅ Backup extracted successfully${NC}"
+            # Find the configuration directory in the extracted backup
+            SOURCE_PATH=$(find "$TEMP_DIR" -name "configuration.yaml" -type f | head -1 | xargs dirname)
+            METHOD="backup"
+        else
+            echo -e "${RED}❌ Failed to extract backup file${NC}"
+            exit 1
+        fi
+        ;;
+    
+    4)
+        echo -e "${YELLOW}📱 REMOTE SERVER RESTORE${NC}"
+        echo "======================="
+        echo
+        read -p "$(echo -e ${CYAN}"Enter SSH connection (user@host:/path): "${NC})" SSH_PATH
+        
+        # Parse SSH connection
+        SSH_USER_HOST=$(echo "$SSH_PATH" | cut -d':' -f1)
+        REMOTE_PATH=$(echo "$SSH_PATH" | cut -d':' -f2)
+        
+        TEMP_DIR="/tmp/ha-remote-$(date +%s)"
+        mkdir -p "$TEMP_DIR"
+        
+        echo -e "${CYAN}Copying files from remote server...${NC}"
+        if scp -r "$SSH_USER_HOST:$REMOTE_PATH" "$TEMP_DIR/"; then
+            echo -e "${GREEN}✅ Files copied successfully${NC}"
+            SOURCE_PATH="$TEMP_DIR/$(basename $REMOTE_PATH)"
+            METHOD="remote"
+        else
+            echo -e "${RED}❌ Failed to copy files from remote server${NC}"
+            exit 1
+        fi
+        ;;
+    
+    5)
+        echo -e "${YELLOW}☁️  CLOUD STORAGE RESTORE${NC}"
+        echo "========================="
+        echo
+        echo -e "${CYAN}Please download your Home Assistant config files to a local directory first.${NC}"
+        echo -e "${CYAN}Then run this script again and select option 1 (Local Directory).${NC}"
+        exit 0
+        ;;
+    
+    *)
+        echo -e "${RED}❌ Invalid option selected${NC}"
+        exit 1
+        ;;
+esac
+
+echo
+echo -e "${CYAN}📋 Configuration source: $SOURCE_PATH${NC}"
+echo
+
+# Validate source configuration
+echo -e "${YELLOW}🔍 VALIDATING SOURCE CONFIGURATION${NC}"
+echo "==================================="
+
+# Check for essential files
+ESSENTIAL_FILES=("configuration.yaml")
+OPTIONAL_FILES=("automations.yaml" "scripts.yaml" "scenes.yaml" "secrets.yaml" "groups.yaml")
+
+echo -e "${CYAN}Checking essential files...${NC}"
+for file in "${ESSENTIAL_FILES[@]}"; do
+    if [[ -f "$SOURCE_PATH/$file" ]]; then
+        echo -e "${GREEN}✅ Found: $file${NC}"
+    else
+        echo -e "${RED}❌ Missing: $file${NC}"
+        echo -e "${RED}Cannot proceed without $file${NC}"
+        exit 1
+    fi
+done
+
+echo -e "${CYAN}Checking optional files...${NC}"
+FOUND_FILES=()
+for file in "${OPTIONAL_FILES[@]}"; do
+    if [[ -f "$SOURCE_PATH/$file" ]]; then
+        echo -e "${GREEN}✅ Found: $file${NC}"
+        FOUND_FILES+=("$file")
+    else
+        echo -e "${YELLOW}⚠️  Not found: $file${NC}"
+    fi
+done
+
+echo
+
+# Show configuration preview
+echo -e "${YELLOW}📖 CONFIGURATION PREVIEW${NC}"
+echo "========================="
+
+echo -e "${CYAN}📄 configuration.yaml (first 20 lines):${NC}"
+head -20 "$SOURCE_PATH/configuration.yaml"
+echo
+
+# Backup current container config
+echo -e "${YELLOW}💾 CREATING BACKUP${NC}"
+echo "=================="
+
+BACKUP_DIR="/tmp/ha-container-backup-$(date +%Y%m%d_%H%M%S)"
+echo -e "${CYAN}Creating backup of current container config...${NC}"
+
+ssh jbyrd@${MIRACLEMAX_IP} "
+    mkdir -p $BACKUP_DIR
+    cp -r $HA_CONFIG_PATH/* $BACKUP_DIR/ 2>/dev/null || true
+    echo 'Current config backed up to: $BACKUP_DIR'
+"
+
+echo -e "${GREEN}✅ Current configuration backed up${NC}"
+echo
+
+# Copy configuration files
+echo -e "${YELLOW}📥 RESTORING CONFIGURATION${NC}"
+echo "==========================="
+
+# First, copy configuration.yaml
+echo -e "${CYAN}Copying configuration.yaml...${NC}"
+ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/configuration.yaml" < "$SOURCE_PATH/configuration.yaml"
+
+# Copy other YAML files
+for file in "${FOUND_FILES[@]}"; do
+    echo -e "${CYAN}Copying $file...${NC}"
+    ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/$file" < "$SOURCE_PATH/$file"
+done
+
+# Copy additional directories if they exist
+ADDITIONAL_DIRS=("packages" "themes" "www" "blueprints" "custom_components")
+for dir in "${ADDITIONAL_DIRS[@]}"; do
+    if [[ -d "$SOURCE_PATH/$dir" ]]; then
+        echo -e "${CYAN}Copying directory: $dir${NC}"
+        scp -r "$SOURCE_PATH/$dir" jbyrd@${MIRACLEMAX_IP}:$HA_CONFIG_PATH/
+    fi
+done
+
+echo -e "${GREEN}✅ Configuration files restored${NC}"
+echo
+
+# Update configuration for container environment
+echo -e "${YELLOW}🔧 UPDATING FOR CONTAINER ENVIRONMENT${NC}"
+echo "======================================"
+
+echo -e "${CYAN}Ensuring container-compatible configuration...${NC}"
+
+# Update HTTP configuration to trust nginx proxy
+ssh jbyrd@${MIRACLEMAX_IP} "
+# Check if http section exists
+if ! grep -q '^http:' $HA_CONFIG_PATH/configuration.yaml; then
+    # Add HTTP section if it doesn't exist
+    cat >> $HA_CONFIG_PATH/configuration.yaml << 'EOF'
+
+# HTTP Configuration for nginx proxy (added by container migration)
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 127.0.0.1
+    - 192.168.1.34
+    - 192.168.1.132
+EOF
+else
+    # Update existing HTTP section to ensure proxy trust
+    sed -i '/^http:/a\\  use_x_forwarded_for: true' $HA_CONFIG_PATH/configuration.yaml 2>/dev/null || true
+    sed -i '/use_x_forwarded_for: true/a\\  trusted_proxies:\\n    - 127.0.0.1\\n    - 192.168.1.34\\n    - 192.168.1.132' $HA_CONFIG_PATH/configuration.yaml 2>/dev/null || true
+fi
+
+# Update external URLs for container
+sed -i 's|external_url:.*|external_url: https://home.jbyrd.org|g' $HA_CONFIG_PATH/configuration.yaml
+sed -i 's|internal_url:.*|internal_url: http://192.168.1.34:18123|g' $HA_CONFIG_PATH/configuration.yaml
+
+echo 'Container-specific configuration applied'
+"
+
+echo -e "${GREEN}✅ Configuration updated for container environment${NC}"
+echo
+
+# Restart container
+echo -e "${YELLOW}🔄 RESTARTING CONTAINER${NC}"
+echo "======================="
+
+echo -e "${CYAN}Restarting Home Assistant container to apply configuration...${NC}"
+ssh jbyrd@${MIRACLEMAX_IP} "podman restart homeassistant"
+
+echo -e "${CYAN}Waiting for Home Assistant to start...${NC}"
+sleep 15
+
+# Validate container startup
+for i in {1..6}; do
+    echo -e "${WHITE}   Checking startup... ($i/6)${NC}"
+    
+    HTTP_CODE=$(ssh jbyrd@${MIRACLEMAX_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
+    if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "302" ]]; then
+        echo -e "${GREEN}✅ Home Assistant is responding!${NC}"
+        break
+    fi
+    
+    if [[ $i -eq 6 ]]; then
+        echo -e "${RED}⚠️  Container may still be starting or have configuration issues${NC}"
+        echo -e "${YELLOW}Check logs with: ssh jbyrd@192.168.1.34 'podman logs homeassistant'${NC}"
+    else
+        sleep 10
+    fi
+done
+
+echo
+
+# Clean up temporary files
+if [[ "$METHOD" == "git" || "$METHOD" == "backup" || "$METHOD" == "remote" ]]; then
+    echo -e "${CYAN}Cleaning up temporary files...${NC}"
+    rm -rf "$TEMP_DIR" 2>/dev/null || true
+fi
+
+# Success summary
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                        🎉 YAML RESTORATION COMPLETE!                        ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+
+echo -e "${GREEN}✅ YAML files successfully restored to containerized Home Assistant!${NC}"
+echo
+
+echo -e "${YELLOW}📋 RESTORED FILES:${NC}"
+echo -e "${WHITE}   • configuration.yaml${NC}"
+for file in "${FOUND_FILES[@]}"; do
+    echo -e "${WHITE}   • $file${NC}"
+done
+
+echo
+
+echo -e "${CYAN}🎯 NEXT STEPS:${NC}"
+echo -e "${WHITE}1. 🌐 Access https://home.jbyrd.org${NC}"
+echo -e "${WHITE}2. ✅ Verify your automations are loaded${NC}"
+echo -e "${WHITE}3. 🔧 Check integrations in Settings → Devices & Services${NC}"
+echo -e "${WHITE}4. 🎨 Confirm dashboard layouts are correct${NC}"
+echo -e "${WHITE}5. 📱 Test critical automations${NC}"
+
+echo
+
+echo -e "${PURPLE}🧙‍♂️ Gandalf says: 'Your automations have been restored to their rightful place!'${NC}"
+echo

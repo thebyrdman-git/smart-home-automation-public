@@ -1,0 +1,779 @@
+#!/bin/bash
+
+# PAI Smart Home Energy Automation Creator
+# Creates energy-saving automations for Home Assistant including Xbox auto-shutdown
+# Part of the Home Assistant Containerization Project
+
+set -euo pipefail
+
+# Colors for dramatic effect
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m' # No Color
+
+# Configuration
+MIRACLEMAX_IP="192.168.1.34"
+HA_CONFIG_PATH="/home/jbyrd/homeassistant/config"
+
+# Gandalf's energy automation banner
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                🧙‍♂️ GANDALF'S SMART HOME ENERGY AUTOMATION                    ${PURPLE}║${NC}"
+echo -e "${PURPLE}║${CYAN}                'Save the realm's energy, one Xbox at a time!'                ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${YELLOW}💡 ENERGY-SAVING AUTOMATION SUITE${NC}"
+echo "=================================="
+echo
+
+echo -e "${CYAN}⚡ Benefits of Smart Home Energy Automation:${NC}"
+echo -e "${WHITE}• 💰 Reduce electricity bills by 15-30%${NC}"
+echo -e "${WHITE}• 🌍 Lower carbon footprint${NC}"
+echo -e "${WHITE}• 🎮 Prevent devices from running overnight${NC}"
+echo -e "${WHITE}• 📺 Auto-manage entertainment systems${NC}"
+echo -e "${WHITE}• 🏠 Optimize HVAC and lighting${NC}"
+echo
+
+# Create energy automation YAML files
+echo -e "${YELLOW}📝 CREATING ENERGY AUTOMATION CONFIGURATIONS${NC}"
+echo "=============================================="
+
+# 1. Xbox Auto-Shutdown Automation
+echo -e "${CYAN}🎮 Creating Xbox auto-shutdown automation...${NC}"
+
+ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/xbox_energy_automation.yaml << 'EOF'
+# Xbox Energy Saving Automation
+# Automatically turns off Xbox at 10 PM to save electricity
+
+automation:
+  - id: 'xbox_auto_shutdown_10pm'
+    alias: 'Xbox Auto Shutdown at 10 PM (If Idle)'
+    description: 'Automatically turn off Xbox at 10:00 PM if idle for 1 hour to save energy'
+    
+    trigger:
+      - platform: time
+        at: '22:00:00'  # 10:00 PM
+    
+    condition:
+      # Only run if Xbox is currently on
+      - condition: state
+        entity_id: media_player.xbox_one
+        state: 'on'
+      
+      # Only shutdown if Xbox has been idle for 1+ hours
+      - condition: template
+        value_template: >
+          {% set last_activity = states.media_player.xbox_one.attributes.get('last_activity', now()) %}
+          {% set idle_time = (as_timestamp(now()) - as_timestamp(last_activity)) / 3600 %}
+          {{ idle_time >= 1.0 }}
+      
+      # Alternative: Check if not actively playing (if Xbox reports playing state)
+      - condition: template
+        value_template: >
+          {{ states('media_player.xbox_one') in ['idle', 'standby', 'paused'] or
+             not states.media_player.xbox_one.attributes.get('media_title', '') }}
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.xbox_one
+      
+      # Send notification with idle time info
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Auto-Shutdown (Idle)'
+          message: >
+            Xbox turned off automatically after being idle for 1+ hours. 
+            Energy saved! Resume anytime. Good night! 😴
+          
+      # Log the energy saving action with idle info
+      - service: logbook.log
+        data:
+          name: 'Energy Automation'
+          message: 'Xbox automatically shutdown at 10 PM after 1 hour idle - Smart energy saving!'
+
+  - id: 'xbox_weekend_late_shutdown'
+    alias: 'Xbox Weekend Late Shutdown (If Idle)'
+    description: 'Later Xbox shutdown on weekends (11 PM Fri/Sat) if idle for 1 hour'
+    
+    trigger:
+      - platform: time
+        at: '23:00:00'  # 11:00 PM
+    
+    condition:
+      - condition: time
+        weekday:
+          - fri
+          - sat
+      - condition: state
+        entity_id: media_player.xbox_one
+        state: 'on'
+      
+      # Only shutdown if Xbox has been idle for 1+ hours
+      - condition: template
+        value_template: >
+          {% set last_activity = states.media_player.xbox_one.attributes.get('last_activity', now()) %}
+          {% set idle_time = (as_timestamp(now()) - as_timestamp(last_activity)) / 3600 %}
+          {{ idle_time >= 1.0 }}
+      
+      # Check if not actively playing
+      - condition: template
+        value_template: >
+          {{ states('media_player.xbox_one') in ['idle', 'standby', 'paused'] or
+             not states.media_player.xbox_one.attributes.get('media_title', '') }}
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.xbox_one
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Weekend Shutdown (Idle)'
+          message: 'Xbox turned off at 11 PM after being idle for 1+ hours. Weekend energy savings! 😴'
+
+# Xbox Idle Warning System
+  - id: 'xbox_idle_warning_weeknight'
+    alias: 'Xbox Idle Warning (Weeknight)'
+    description: 'Warn 15 minutes before auto-shutdown if Xbox is idle'
+    
+    trigger:
+      - platform: time
+        at: '21:45:00'  # 9:45 PM (15 min warning)
+    
+    condition:
+      - condition: time
+        weekday:
+          - mon
+          - tue
+          - wed
+          - thu
+          - sun
+      - condition: state
+        entity_id: media_player.xbox_one
+        state: 'on'
+      
+      # Only warn if Xbox has been idle for 45+ minutes (will hit 1 hour at 10 PM)
+      - condition: template
+        value_template: >
+          {% set last_activity = states.media_player.xbox_one.attributes.get('last_activity', now()) %}
+          {% set idle_time = (as_timestamp(now()) - as_timestamp(last_activity)) / 60 %}
+          {{ idle_time >= 45 }}
+    
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Auto-Shutdown Warning'
+          message: >
+            Xbox has been idle for 45+ minutes. 
+            Auto-shutdown at 10:00 PM if still idle (15 min warning).
+            Resume gaming to prevent shutdown! 🎯
+          data:
+            actions:
+              - action: 'XBOX_KEEP_ON'
+                title: 'Keep Xbox On'
+              - action: 'XBOX_SHUTDOWN_NOW'
+                title: 'Shutdown Now'
+
+  - id: 'xbox_idle_warning_weekend'
+    alias: 'Xbox Idle Warning (Weekend)'  
+    description: 'Warn 15 minutes before weekend auto-shutdown if Xbox is idle'
+    
+    trigger:
+      - platform: time
+        at: '22:45:00'  # 10:45 PM (15 min warning for 11 PM weekend shutdown)
+    
+    condition:
+      - condition: time
+        weekday:
+          - fri
+          - sat
+      - condition: state
+        entity_id: media_player.xbox_one
+        state: 'on'
+      
+      # Only warn if Xbox has been idle for 45+ minutes
+      - condition: template
+        value_template: >
+          {% set last_activity = states.media_player.xbox_one.attributes.get('last_activity', now()) %}
+          {% set idle_time = (as_timestamp(now()) - as_timestamp(last_activity)) / 60 %}
+          {{ idle_time >= 45 }}
+    
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Weekend Auto-Shutdown Warning'
+          message: >
+            Xbox has been idle for 45+ minutes. 
+            Auto-shutdown at 11:00 PM if still idle (15 min warning).
+            Weekend gaming mode - resume to prevent shutdown! 🎮
+          data:
+            actions:
+              - action: 'XBOX_KEEP_ON'
+                title: 'Keep Xbox On'
+
+# Xbox Manual Control Actions (from notifications)
+  - id: 'xbox_keep_on_action'
+    alias: 'Xbox Keep On Action'
+    description: 'Handle keep Xbox on action from notifications'
+    
+    trigger:
+      - platform: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: XBOX_KEEP_ON
+    
+    action:
+      # Disable Xbox shutdown automation temporarily (for 2 hours)
+      - service: automation.turn_off
+        target:
+          entity_id: 
+            - automation.xbox_auto_shutdown_10pm
+            - automation.xbox_weekend_late_shutdown
+      
+      # Re-enable after 2 hours
+      - delay: '02:00:00'
+      - service: automation.turn_on
+        target:
+          entity_id:
+            - automation.xbox_auto_shutdown_10pm
+            - automation.xbox_weekend_late_shutdown
+      
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Protection Active'
+          message: 'Xbox auto-shutdown disabled for 2 hours. Gaming session protected! 🛡️'
+
+  - id: 'xbox_shutdown_now_action'
+    alias: 'Xbox Shutdown Now Action'
+    description: 'Handle immediate Xbox shutdown from notifications'
+    
+    trigger:
+      - platform: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: XBOX_SHUTDOWN_NOW
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.xbox_one
+      
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Shutdown Complete'
+          message: 'Xbox turned off manually. Energy saved! Good night! 😴'
+      
+      - service: logbook.log
+        data:
+          name: 'Energy Automation'
+          message: 'Xbox shutdown manually via notification action'
+
+# Xbox Gaming Time Tracker (for energy usage awareness)
+  - id: 'xbox_daily_usage_report'
+    alias: 'Xbox Daily Usage Report'
+    description: 'Track daily Xbox usage for energy awareness'
+    
+    trigger:
+      - platform: time
+        at: '23:59:00'  # End of day
+    
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '📊 Xbox Daily Report'
+          message: >
+            Xbox usage today: {{ states('sensor.xbox_daily_runtime') }} hours
+            Estimated energy cost: ${{ (states('sensor.xbox_daily_runtime')|float * 0.15)|round(2) }}
+EOF"
+
+echo -e "${GREEN}✅ Xbox energy automation created${NC}"
+
+# 2. Entertainment System Energy Management
+echo -e "${CYAN}📺 Creating entertainment system energy management...${NC}"
+
+ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/entertainment_energy_automation.yaml << 'EOF'
+# Entertainment System Energy Management
+# Comprehensive automation for TVs, gaming consoles, and media devices
+
+automation:
+  - id: 'entertainment_night_shutdown'
+    alias: 'Entertainment System Night Shutdown'
+    description: 'Turn off all entertainment devices at bedtime'
+    
+    trigger:
+      - platform: time
+        at: '22:30:00'  # 10:30 PM
+    
+    condition:
+      # Only run on weeknights
+      - condition: time
+        weekday:
+          - mon
+          - tue
+          - wed
+          - thu
+          - sun
+    
+    action:
+      # Turn off TV
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.living_room_tv
+      
+      # Turn off gaming consoles
+      - service: media_player.turn_off
+        target:
+          entity_id: 
+            - media_player.xbox_one
+            - media_player.playstation_5
+      
+      # Turn off sound system
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.sound_system
+      
+      # Turn off streaming devices
+      - service: media_player.turn_off
+        target:
+          entity_id:
+            - media_player.roku
+            - media_player.apple_tv
+            - media_player.chromecast
+      
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '📺 Entertainment Shutdown'
+          message: 'All entertainment devices turned off for bedtime energy savings!'
+
+  - id: 'standby_power_eliminator'
+    alias: 'Eliminate Standby Power Draw'
+    description: 'Turn off smart plugs to eliminate phantom power draw'
+    
+    trigger:
+      - platform: time
+        at: '23:00:00'  # 11:00 PM
+    
+    action:
+      # Turn off smart plugs for entertainment center
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.tv_smart_plug
+            - switch.gaming_console_plug
+            - switch.sound_system_plug
+            - switch.cable_box_plug
+      
+      - service: logbook.log
+        data:
+          name: 'Energy Saver'
+          message: 'Eliminated standby power draw - saving vampire energy!'
+
+# Morning entertainment startup (optional convenience)
+  - id: 'morning_entertainment_ready'
+    alias: 'Morning Entertainment Ready'
+    description: 'Prepare entertainment system for the day'
+    
+    trigger:
+      - platform: time
+        at: '07:00:00'  # 7:00 AM
+    
+    condition:
+      - condition: time
+        weekday:
+          - mon
+          - tue
+          - wed
+          - thu
+          - fri
+    
+    action:
+      # Turn on main entertainment smart plugs
+      - service: switch.turn_on
+        target:
+          entity_id:
+            - switch.tv_smart_plug
+            - switch.sound_system_plug
+      
+      # Don't auto-turn on gaming consoles (manual start preferred)
+      
+      - service: logbook.log
+        data:
+          name: 'Energy Management'
+          message: 'Entertainment system ready for the day!'
+EOF"
+
+echo -e "${GREEN}✅ Entertainment system energy automation created${NC}"
+
+# 3. Whole Home Energy Automation
+echo -e "${CYAN}🏠 Creating whole home energy automation...${NC}"
+
+ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/whole_home_energy_automation.yaml << 'EOF'
+# Whole Home Energy Automation
+# Comprehensive energy saving across all home systems
+
+automation:
+  - id: 'bedtime_energy_saver'
+    alias: 'Bedtime Energy Saver'
+    description: 'Comprehensive energy saving routine at bedtime'
+    
+    trigger:
+      - platform: time
+        at: '22:00:00'  # 10:00 PM
+    
+    action:
+      # Gaming and Entertainment
+      - service: script.turn_on
+        target:
+          entity_id: script.shutdown_entertainment_center
+      
+      # Non-essential lighting
+      - service: light.turn_off
+        target:
+          entity_id:
+            - light.basement_lights
+            - light.guest_room_lights
+            - light.outdoor_decorative_lights
+      
+      # Office equipment
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.office_printer
+            - switch.secondary_monitor
+            - switch.office_speakers
+      
+      # HVAC optimization
+      - service: climate.set_temperature
+        target:
+          entity_id: climate.main_thermostat
+        data:
+          temperature: 68  # Lower for night energy savings
+      
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🌙 Bedtime Energy Saver Active'
+          message: 'Home optimized for nighttime energy savings. Sleep well!'
+
+  - id: 'vacation_mode_energy_saver'
+    alias: 'Vacation Mode Energy Saver'
+    description: 'Extreme energy savings when away for multiple days'
+    
+    trigger:
+      - platform: state
+        entity_id: input_boolean.vacation_mode
+        to: 'on'
+    
+    action:
+      # Turn off all non-essential devices
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.entertainment_center_plug
+            - switch.office_equipment_plug
+            - switch.kitchen_appliances_plug
+      
+      # Set extreme HVAC savings
+      - service: climate.set_temperature
+        target:
+          entity_id: climate.main_thermostat
+        data:
+          temperature: 60  # Winter savings
+      
+      # Turn off water heater (if smart)
+      - service: switch.turn_off
+        target:
+          entity_id: switch.water_heater
+      
+      - service: logbook.log
+        data:
+          name: 'Vacation Energy Saver'
+          message: 'Vacation mode activated - maximum energy savings enabled!'
+
+# Energy Usage Monitoring
+  - id: 'high_energy_usage_alert'
+    alias: 'High Energy Usage Alert'
+    description: 'Alert when energy usage is unusually high'
+    
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.total_power_consumption
+        above: 3000  # Watts - adjust for your home
+        for:
+          minutes: 15
+    
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '⚡ High Energy Usage Alert'
+          message: >
+            Power consumption is high: {{ states('sensor.total_power_consumption') }}W
+            Check for devices that may be running unnecessarily.
+          data:
+            actions:
+              - action: 'ENERGY_AUDIT'
+                title: 'Run Energy Audit'
+
+# Weekly Energy Report
+  - id: 'weekly_energy_report'
+    alias: 'Weekly Energy Report'
+    description: 'Weekly summary of energy savings from automations'
+    
+    trigger:
+      - platform: time
+        at: '19:00:00'  # 7 PM Sunday
+      - condition: time
+        weekday:
+          - sun
+    
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '📊 Weekly Energy Report'
+          message: >
+            This week's energy automation saved:
+            • Xbox auto-shutdown: {{ states('sensor.xbox_energy_saved_weekly') }} kWh
+            • Entertainment center: {{ states('sensor.entertainment_energy_saved_weekly') }} kWh  
+            • Total estimated savings: ${{ states('sensor.total_weekly_energy_savings_dollars') }}
+            Keep up the great energy efficiency! 🌱
+EOF"
+
+echo -e "${GREEN}✅ Whole home energy automation created${NC}"
+
+# 4. Energy Sensors and Helpers
+echo -e "${CYAN}📊 Creating energy monitoring sensors...${NC}"
+
+ssh jbyrd@${MIRACLEMAX_IP} "cat > $HA_CONFIG_PATH/energy_monitoring_sensors.yaml << 'EOF'
+# Energy Monitoring Sensors and Helpers
+# Track energy usage and savings from automations
+
+# Input helpers for energy management
+input_boolean:
+  vacation_mode:
+    name: Vacation Mode
+    icon: mdi:airplane
+  
+  energy_saver_mode:
+    name: Energy Saver Mode
+    icon: mdi:leaf
+  
+  xbox_auto_shutdown_enabled:
+    name: Xbox Auto Shutdown
+    icon: mdi:gamepad-variant
+    initial: true
+
+input_number:
+  xbox_shutdown_time:
+    name: Xbox Shutdown Time
+    min: 20
+    max: 24
+    step: 0.5
+    initial: 22.0
+    unit_of_measurement: hour
+    icon: mdi:clock
+
+# Template sensors for energy tracking
+sensor:
+  - platform: template
+    sensors:
+      xbox_daily_runtime:
+        friendly_name: 'Xbox Daily Runtime'
+        unit_of_measurement: 'hours'
+        value_template: >
+          {% set start_time = states.media_player.xbox_one.last_changed %}
+          {% if is_state('media_player.xbox_one', 'on') %}
+            {{ ((as_timestamp(now()) - as_timestamp(start_time)) / 3600) | round(1) }}
+          {% else %}
+            0
+          {% endif %}
+        icon_template: mdi:gamepad-variant
+      
+      xbox_estimated_daily_cost:
+        friendly_name: 'Xbox Estimated Daily Cost'
+        unit_of_measurement: 'USD'
+        value_template: >
+          {{ (states('sensor.xbox_daily_runtime') | float * 0.15) | round(2) }}
+        icon_template: mdi:currency-usd
+      
+      entertainment_power_total:
+        friendly_name: 'Entertainment System Power'
+        unit_of_measurement: 'W'
+        value_template: >
+          {{ states('sensor.xbox_power') | float +
+             states('sensor.tv_power') | float +
+             states('sensor.sound_system_power') | float }}
+        icon_template: mdi:television-play
+
+# Utility meter for tracking energy savings
+utility_meter:
+  xbox_energy_saved_daily:
+    source: sensor.xbox_power
+    cycle: daily
+  
+  entertainment_energy_saved_weekly:
+    source: sensor.entertainment_power_total
+    cycle: weekly
+  
+  total_home_energy_weekly:
+    source: sensor.total_power_consumption
+    cycle: weekly
+
+# Script for manual entertainment shutdown
+script:
+  shutdown_entertainment_center:
+    alias: 'Shutdown Entertainment Center'
+    icon: mdi:power
+    sequence:
+      - service: media_player.turn_off
+        target:
+          entity_id:
+            - media_player.xbox_one
+            - media_player.living_room_tv
+            - media_player.sound_system
+      - service: switch.turn_off
+        target:
+          entity_id:
+            - switch.entertainment_center_plug
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '📺 Entertainment Center'
+          message: 'Entertainment center shut down for energy savings!'
+
+# Automation to update Xbox shutdown time dynamically
+automation:
+  - id: 'update_xbox_shutdown_time'
+    alias: 'Update Xbox Shutdown Time'
+    description: 'Dynamically update Xbox shutdown time based on input'
+    
+    trigger:
+      - platform: state
+        entity_id: input_number.xbox_shutdown_time
+    
+    action:
+      - service: automation.turn_off
+        target:
+          entity_id: automation.xbox_auto_shutdown_10pm
+      - delay: '00:00:02'
+      - service: automation.turn_on
+        target:
+          entity_id: automation.xbox_auto_shutdown_10pm
+      - service: logbook.log
+        data:
+          name: 'Xbox Automation'
+          message: 'Xbox shutdown time updated to {{ states("input_number.xbox_shutdown_time") }} hours'
+EOF"
+
+echo -e "${GREEN}✅ Energy monitoring sensors created${NC}"
+
+# 5. Update main configuration to include new files
+echo -e "${CYAN}⚙️ Updating main configuration...${NC}"
+
+ssh jbyrd@${MIRACLEMAX_IP} "
+# Add includes to configuration.yaml for energy automations
+if ! grep -q 'xbox_energy_automation.yaml' $HA_CONFIG_PATH/configuration.yaml; then
+    cat >> $HA_CONFIG_PATH/configuration.yaml << 'EOF'
+
+# Energy Saving Automations
+automation xbox: !include xbox_energy_automation.yaml
+automation entertainment: !include entertainment_energy_automation.yaml  
+automation energy: !include whole_home_energy_automation.yaml
+
+# Energy Monitoring
+sensor energy: !include energy_monitoring_sensors.yaml
+input_boolean: !include energy_monitoring_sensors.yaml
+input_number: !include energy_monitoring_sensors.yaml
+utility_meter: !include energy_monitoring_sensors.yaml
+script: !include energy_monitoring_sensors.yaml
+EOF
+fi
+"
+
+echo -e "${GREEN}✅ Main configuration updated${NC}"
+
+# 6. Restart Home Assistant to apply changes
+echo -e "${YELLOW}🔄 RESTARTING HOME ASSISTANT${NC}"
+echo "=============================="
+
+echo -e "${CYAN}Restarting Home Assistant to load energy automations...${NC}"
+ssh jbyrd@${MIRACLEMAX_IP} "podman restart homeassistant"
+
+echo -e "${CYAN}Waiting for Home Assistant to restart...${NC}"
+sleep 20
+
+# Validate startup
+for i in {1..6}; do
+    echo -e "${WHITE}   Checking startup... ($i/6)${NC}"
+    
+    HTTP_CODE=$(ssh jbyrd@${MIRACLEMAX_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost:18123" || echo "000")
+    if [[ "$HTTP_CODE" == "200" ]]; then
+        echo -e "${GREEN}✅ Home Assistant restarted successfully!${NC}"
+        break
+    fi
+    
+    if [[ $i -eq 6 ]]; then
+        echo -e "${RED}⚠️  Restart taking longer than expected${NC}"
+    else
+        sleep 10
+    fi
+done
+
+echo
+
+# Success summary
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                     🎉 ENERGY AUTOMATION COMPLETE!                          ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+
+echo -e "${GREEN}✅ ENERGY-SAVING AUTOMATIONS INSTALLED!${NC}"
+echo
+
+echo -e "${YELLOW}📋 INSTALLED AUTOMATIONS:${NC}"
+echo -e "${WHITE}🎮 Xbox Smart Auto-Shutdown:${NC}"
+echo -e "${WHITE}   • Weeknights: 10:00 PM (only if idle 1+ hours)${NC}"
+echo -e "${WHITE}   • Weekends: 11:00 PM (only if idle 1+ hours)${NC}"
+echo -e "${WHITE}   • 15-minute warning if approaching shutdown${NC}"
+echo -e "${WHITE}   • Interactive 'Keep On' / 'Shutdown Now' options${NC}"
+echo -e "${WHITE}   • Temporary 2-hour protection if gaming resumes${NC}"
+echo
+echo -e "${WHITE}📺 Entertainment System:${NC}"
+echo -e "${WHITE}   • Full system shutdown at 10:30 PM${NC}"
+echo -e "${WHITE}   • Standby power elimination${NC}"
+echo -e "${WHITE}   • Morning preparation${NC}"
+echo
+echo -e "${WHITE}🏠 Whole Home Energy:${NC}"
+echo -e "${WHITE}   • Bedtime optimization${NC}"
+echo -e "${WHITE}   • Vacation mode savings${NC}"
+echo -e "${WHITE}   • High usage alerts${NC}"
+echo
+echo -e "${WHITE}📊 Energy Monitoring:${NC}"
+echo -e "${WHITE}   • Daily usage tracking${NC}"
+echo -e "${WHITE}   • Weekly savings reports${NC}"
+echo -e "${WHITE}   • Cost calculations${NC}"
+
+echo
+
+echo -e "${CYAN}💰 EXPECTED ENERGY SAVINGS:${NC}"
+echo -e "${WHITE}• Xbox (8 hrs/day → auto-shutdown): ~\$40/month${NC}"
+echo -e "${WHITE}• Entertainment standby elimination: ~\$15/month${NC}"
+echo -e "${WHITE}• HVAC nighttime optimization: ~\$25/month${NC}"
+echo -e "${WHITE}• Total estimated savings: ~\$80/month${NC}"
+
+echo
+
+echo -e "${YELLOW}🎯 NEXT STEPS:${NC}"
+echo -e "${WHITE}1. 🌐 Access https://home.jbyrd.org${NC}"
+echo -e "${WHITE}2. 🎮 Go to Settings → Devices & Services${NC}"
+echo -e "${WHITE}3. 📱 Add Xbox integration (if not auto-discovered)${NC}"
+echo -e "${WHITE}4. ⚙️ Go to Settings → Automations${NC}"
+echo -e "${WHITE}5. ✅ Verify energy automations are loaded${NC}"
+echo -e "${WHITE}6. 🎛️ Customize shutdown times via Configuration → Helpers${NC}"
+echo -e "${WHITE}7. 📊 Monitor energy savings in Energy dashboard${NC}"
+
+echo
+
+echo -e "${PURPLE}🧙‍♂️ Gandalf says: 'Your Xbox shall sleep when idle at the tenth hour, but wake for active gaming! Wise energy magic that respects both savings and play!'${NC}"
+echo

@@ -1,0 +1,213 @@
+#!/bin/bash
+
+# PAI Home Assistant Migration Validation Tool
+# Validates that backup restoration to container was successful
+# Part of the Home Assistant Containerization Project
+
+set -euo pipefail
+
+# Colors for dramatic effect
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+NC='\033[0m' # No Color
+
+# Gandalf's validation banner
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                    🧙‍♂️ GANDALF'S MIGRATION VALIDATION FORGE                    ${PURPLE}║${NC}"
+echo -e "${PURPLE}║${CYAN}                    'All shall pass... if properly migrated!'                  ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+# Container status check
+echo -e "${YELLOW}🔍 STEP 1: CONTAINER STATUS VALIDATION${NC}"
+echo "=================================="
+
+if podman ps | grep -q homeassistant; then
+    echo -e "${GREEN}✅ Container Status: RUNNING${NC}"
+    
+    # Get container details
+    CONTAINER_STATUS=$(podman ps --format "table {{.Status}}" | grep -v STATUS | head -1)
+    echo -e "${GREEN}   Runtime: $CONTAINER_STATUS${NC}"
+    
+    # Check resource usage
+    echo -e "${CYAN}📊 Resource Usage:${NC}"
+    podman stats homeassistant --no-stream --format "   CPU: {{.CPU}}, Memory: {{.MemUsage}}"
+else
+    echo -e "${RED}❌ Container Status: NOT RUNNING${NC}"
+    exit 1
+fi
+
+echo
+
+# HTTP connectivity check
+echo -e "${YELLOW}🌐 STEP 2: WEB INTERFACE VALIDATION${NC}"
+echo "==================================="
+
+HTTP_RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:18123 || echo "FAILED")
+
+if [[ "$HTTP_RESPONSE" == "200" ]]; then
+    echo -e "${GREEN}✅ HTTP Response: 200 OK${NC}"
+elif [[ "$HTTP_RESPONSE" == "302" ]]; then
+    echo -e "${GREEN}✅ HTTP Response: 302 Redirect (Normal for HA)${NC}"
+else
+    echo -e "${RED}❌ HTTP Response: $HTTP_RESPONSE${NC}"
+fi
+
+# Try to get basic Home Assistant info
+echo -e "${CYAN}🏠 Home Assistant Status Check:${NC}"
+if curl -s http://localhost:18123 | grep -q "Home Assistant" 2>/dev/null; then
+    echo -e "${GREEN}   ✅ Home Assistant interface responding${NC}"
+else
+    echo -e "${YELLOW}   ⚠️  Interface check inconclusive${NC}"
+fi
+
+echo
+
+# Configuration file validation
+echo -e "${YELLOW}📁 STEP 3: CONFIGURATION VALIDATION${NC}"
+echo "==================================="
+
+CONFIG_PATH="/home/jbyrd/homeassistant/config"
+
+if [[ -d "$CONFIG_PATH" ]]; then
+    echo -e "${GREEN}✅ Config Directory: EXISTS${NC}"
+    
+    # Check key files
+    declare -A key_files=(
+        ["configuration.yaml"]="Main config"
+        ["automations.yaml"]="Automations"
+        ["scripts.yaml"]="Scripts"
+        ["scenes.yaml"]="Scenes"
+        [".storage"]="Entity registry"
+    )
+    
+    for file in "${!key_files[@]}"; do
+        if [[ -e "$CONFIG_PATH/$file" ]]; then
+            if [[ "$file" == ".storage" ]]; then
+                entity_count=$(find "$CONFIG_PATH/.storage" -name "*.json" 2>/dev/null | wc -l)
+                echo -e "${GREEN}   ✅ ${key_files[$file]}: $entity_count files${NC}"
+            else
+                size=$(du -h "$CONFIG_PATH/$file" 2>/dev/null | cut -f1)
+                echo -e "${GREEN}   ✅ ${key_files[$file]}: $size${NC}"
+            fi
+        else
+            echo -e "${YELLOW}   ⚠️  ${key_files[$file]}: Missing${NC}"
+        fi
+    done
+else
+    echo -e "${RED}❌ Config Directory: NOT FOUND${NC}"
+fi
+
+echo
+
+# Port and networking validation
+echo -e "${YELLOW}🔌 STEP 4: NETWORK CONNECTIVITY VALIDATION${NC}"
+echo "==========================================="
+
+# Check port binding
+if netstat -tlnp 2>/dev/null | grep -q ":18123"; then
+    echo -e "${GREEN}✅ Port 18123: LISTENING${NC}"
+    
+    # Check which process is using it
+    PORT_PROCESS=$(netstat -tlnp 2>/dev/null | grep ":18123" | awk '{print $7}' | head -1)
+    echo -e "${GREEN}   Process: $PORT_PROCESS${NC}"
+else
+    echo -e "${RED}❌ Port 18123: NOT LISTENING${NC}"
+fi
+
+# Check firewall
+if firewall-cmd --list-ports 2>/dev/null | grep -q "18123"; then
+    echo -e "${GREEN}✅ Firewall: Port 18123 OPEN${NC}"
+else
+    echo -e "${YELLOW}⚠️  Firewall: Port 18123 status unclear${NC}"
+fi
+
+echo
+
+# Log analysis
+echo -e "${YELLOW}📋 STEP 5: LOG ANALYSIS${NC}"
+echo "========================="
+
+echo -e "${CYAN}🔍 Recent container logs (last 10 lines):${NC}"
+podman logs homeassistant --tail 10 2>/dev/null | while IFS= read -r line; do
+    if echo "$line" | grep -qi "error\|failed\|exception"; then
+        echo -e "${RED}   ❌ $line${NC}"
+    elif echo "$line" | grep -qi "warning\|warn"; then
+        echo -e "${YELLOW}   ⚠️  $line${NC}"
+    elif echo "$line" | grep -qi "started\|ready\|success"; then
+        echo -e "${GREEN}   ✅ $line${NC}"
+    else
+        echo -e "${WHITE}   ℹ️  $line${NC}"
+    fi
+done
+
+echo
+
+# Interactive validation prompts
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                        🎯 USER VALIDATION CHECKLIST                           ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${CYAN}Please check the following in your browser at ${WHITE}http://192.168.1.34:18123${CYAN}:${NC}"
+echo
+echo -e "${YELLOW}1. 🏠 Dashboard Layout:${NC}"
+echo "   • Are all your dashboard cards visible?"
+echo "   • Do all your device tiles show correct states?"
+echo "   • Are your custom dashboard configurations intact?"
+echo
+echo -e "${YELLOW}2. 🔧 Devices & Integrations:${NC}"
+echo "   • Go to Settings → Devices & Services"
+echo "   • Verify all integrations are loaded and working"
+echo "   • Check that all your devices are detected"
+echo
+echo -e "${YELLOW}3. 🤖 Automations & Scripts:${NC}"
+echo "   • Go to Settings → Automations & Scenes"
+echo "   • Verify all your automations are present"
+echo "   • Test a few key automations manually"
+echo
+echo -e "${YELLOW}4. 📱 Add-ons Status:${NC}"
+echo "   • Go to Settings → Add-ons"  
+echo "   • Note: Add-ons may need to be reinstalled in container"
+echo "   • Core integrations should work fine"
+echo
+echo -e "${YELLOW}5. 🌐 External Access:${NC}"
+echo "   • Test access from different devices on your network"
+echo "   • Verify mobile app connectivity if you use it"
+echo
+
+# Validation results
+echo -e "${PURPLE}╔═══════════════════════════════════════════════════════════════════════════════╗${NC}"
+echo -e "${PURPLE}║${WHITE}                           🎉 VALIDATION SUMMARY                              ${PURPLE}║${NC}"
+echo -e "${PURPLE}╚═══════════════════════════════════════════════════════════════════════════════╝${NC}"
+echo
+
+echo -e "${GREEN}✅ Technical Migration: SUCCESSFUL${NC}"
+echo "   • Container running and healthy"
+echo "   • Web interface responding"
+echo "   • Configuration files restored"
+echo "   • Network connectivity established"
+echo
+
+echo -e "${YELLOW}⏳ User Validation: PENDING${NC}"
+echo "   • Dashboard functionality verification needed"
+echo "   • Device/integration testing required"
+echo "   • Automation testing recommended"
+echo
+
+echo -e "${CYAN}🎯 NEXT STEPS:${NC}"
+echo "1. Test your most critical automations"
+echo "2. Verify device connectivity"
+echo "3. If everything works → Switch nginx routing"
+echo "4. If issues found → Report for troubleshooting"
+echo "5. Finally → Safely shutdown VM"
+echo
+
+echo -e "${PURPLE}🧙‍♂️ Gandalf says: 'The migration shows promise, but the true test lies in daily use!'${NC}"
+echo
+

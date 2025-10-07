@@ -1,0 +1,75 @@
+# Xbox Energy Saving Automation
+# Automatically turns off Xbox at 10 PM if idle for 1 hour to save electricity
+# This is a community template - adapt for your specific Xbox integration
+
+automation:
+  - id: 'xbox_auto_shutdown_smart'
+    alias: 'Xbox Smart Auto Shutdown'
+    description: 'Automatically turn off Xbox at 10:00 PM if idle for 1+ hours'
+    
+    trigger:
+      - platform: time
+        at: '22:00:00'  # 10:00 PM
+    
+    condition:
+      # Only run if Xbox is currently on
+      - condition: state
+        entity_id: media_player.xbox_one  # Replace with your Xbox entity
+        state: 'on'
+      
+      # Only shutdown if Xbox has been idle for 1+ hours
+      - condition: template
+        value_template: >
+          {% set last_activity = states.media_player.xbox_one.attributes.get('last_activity', now()) %}
+          {% set idle_time = (as_timestamp(now()) - as_timestamp(last_activity)) / 3600 %}
+          {{ idle_time >= 1.0 }}
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.xbox_one
+      
+      # Send notification with energy savings info
+      - service: notify.mobile_app_your_phone  # Replace with your notification service
+        data:
+          title: '🎮 Xbox Auto-Shutdown (Energy Saver)'
+          message: >
+            Xbox turned off automatically after 1+ hours idle. 
+            Estimated savings: $0.15/night. Resume anytime! 😴
+      
+      # Log the energy saving action
+      - service: logbook.log
+        data:
+          name: 'Energy Automation'
+          message: 'Xbox automatically shutdown - Smart energy saving activated!'
+
+  - id: 'xbox_weekend_flexible_shutdown' 
+    alias: 'Xbox Weekend Flexible Shutdown'
+    description: 'More lenient Xbox shutdown on weekends (2+ hours idle)'
+    
+    trigger:
+      - platform: time
+        at: '23:30:00'  # 11:30 PM on weekends
+    
+    condition:
+      - condition: time
+        weekday:
+          - fri
+          - sat
+      - condition: state
+        entity_id: media_player.xbox_one
+        state: 'on'
+      - condition: template
+        value_template: >
+          {% set last_activity = states.media_player.xbox_one.attributes.get('last_activity', now()) %}
+          {% set idle_time = (as_timestamp(now()) - as_timestamp(last_activity)) / 3600 %}
+          {{ idle_time >= 2.0 }}
+    
+    action:
+      - service: media_player.turn_off
+        target:
+          entity_id: media_player.xbox_one
+      - service: notify.mobile_app_your_phone
+        data:
+          title: '🎮 Xbox Weekend Auto-Shutdown'
+          message: 'Xbox off after 2+ hours idle. Weekend energy savings activated! 🌙'
